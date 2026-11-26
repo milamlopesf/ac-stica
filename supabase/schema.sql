@@ -164,6 +164,22 @@ create table pessoas_equipe (
   created_at timestamptz default now()
 );
 
+-- Controle de pedidos de reembolso de viagem a obra (aba "Reembolsos").
+-- "data" é o mês/dia de referência da viagem (usado pro resumo mensal);
+-- data_recebimento só é preenchida quando o status vira "recebido".
+create table reembolsos_obra (
+  id uuid primary key default gen_random_uuid(),
+  projeto_id uuid references projetos(id) on delete cascade not null,
+  valor numeric(12, 2) not null default 0 check (valor >= 0),
+  data date not null default current_date,
+  status text not null default 'pendente' check (status in ('pendente', 'lancado', 'recebido')),
+  data_recebimento date,
+  comprovante_ida_storage text,
+  comprovante_volta_storage text,
+  comprovante_casa_storage text,
+  created_at timestamptz default now()
+);
+
 create table profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
@@ -377,6 +393,7 @@ alter table cronograma_etapas enable row level security;
 alter table reunioes_consultores enable row level security;
 alter table reunioes_consultores_tarefas enable row level security;
 alter table pessoas_equipe enable row level security;
+alter table reembolsos_obra enable row level security;
 alter table profiles enable row level security;
 alter table biblioteca enable row level security;
 alter table tr_materiais enable row level security;
@@ -497,6 +514,16 @@ create policy "editor insere" on pessoas_equipe for insert
 create policy "editor atualiza" on pessoas_equipe for update
   using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
 create policy "editor apaga" on pessoas_equipe for delete
+  using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
+
+-- reembolsos_obra
+create policy "leitura autenticada" on reembolsos_obra for select
+  using (exists (select 1 from profiles where id = auth.uid()));
+create policy "editor insere" on reembolsos_obra for insert
+  with check (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
+create policy "editor atualiza" on reembolsos_obra for update
+  using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
+create policy "editor apaga" on reembolsos_obra for delete
   using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
 
 -- biblioteca
@@ -680,6 +707,25 @@ using (
 )
 with check (
   bucket_id = 'fotos-equipe'
+  and exists (select 1 from profiles where id = auth.uid() and role = 'editor')
+);
+
+-- Bucket "reembolsos-obras": os 3 comprovantes em PDF de cada pedido de
+-- reembolso (ida p/ obra, volta da obra, ida/volta p/ casa).
+insert into storage.buckets (id, name, public) values ('reembolsos-obras', 'reembolsos-obras', false);
+
+create policy "Leitura autenticada reembolsos-obras"
+on storage.objects for select
+using (bucket_id = 'reembolsos-obras' and exists (select 1 from profiles where id = auth.uid()));
+
+create policy "Editores gerenciam reembolsos-obras"
+on storage.objects for all
+using (
+  bucket_id = 'reembolsos-obras'
+  and exists (select 1 from profiles where id = auth.uid() and role = 'editor')
+)
+with check (
+  bucket_id = 'reembolsos-obras'
   and exists (select 1 from profiles where id = auth.uid() and role = 'editor')
 );
 

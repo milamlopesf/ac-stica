@@ -9,6 +9,8 @@ export type StatusProjeto =
 
 export type StatusAtividade = 'pendente' | 'andamento' | 'concluido'
 
+export type StatusReembolso = 'pendente' | 'lancado' | 'recebido'
+
 export type Prioridade = 'Baixa' | 'Média' | 'Alta' | 'Urgente'
 
 export type Role = 'viewer' | 'editor'
@@ -78,6 +80,19 @@ export type Anexo = {
   nome_arquivo: string
   caminho_storage: string
   tamanho_bytes: number | null
+  created_at: string
+}
+
+export type ReembolsoObra = {
+  id: string
+  projeto_id: string
+  valor: number
+  data: string
+  status: StatusReembolso
+  data_recebimento: string | null
+  comprovante_ida_storage: string | null
+  comprovante_volta_storage: string | null
+  comprovante_casa_storage: string | null
   created_at: string
 }
 
@@ -352,6 +367,23 @@ export type Database = {
           created_at?: string
         }
         Update: Partial<Omit<Reuniao, 'id' | 'created_at'>>
+        Relationships: []
+      }
+      reembolsos_obra: {
+        Row: ReembolsoObra
+        Insert: {
+          id?: string
+          projeto_id: string
+          valor?: number
+          data?: string
+          status?: StatusReembolso
+          data_recebimento?: string | null
+          comprovante_ida_storage?: string | null
+          comprovante_volta_storage?: string | null
+          comprovante_casa_storage?: string | null
+          created_at?: string
+        }
+        Update: Partial<Omit<ReembolsoObra, 'id' | 'created_at'>>
         Relationships: []
       }
       anexos: {

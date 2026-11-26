@@ -1,4 +1,12 @@
-import type { Etapa, StatusProjeto, StatusAtividade, Prioridade, NotaAvaliacao, EtapaCronograma } from '@/lib/types/database'
+import type {
+  Etapa,
+  StatusProjeto,
+  StatusAtividade,
+  StatusReembolso,
+  Prioridade,
+  NotaAvaliacao,
+  EtapaCronograma,
+} from '@/lib/types/database'
 
 interface CorConfig {
   label: string
@@ -32,6 +40,14 @@ export const CORES_STATUS_ATIVIDADE: Record<StatusAtividade, CorConfig> = {
   andamento: { label: 'Em Andamento', badge: 'bg-amber-100 text-amber-700 border-amber-300', hex: '#f59e0b' },
   concluido: { label: 'Concluído', badge: 'bg-green-100 text-green-700 border-green-300', hex: '#22c55e' },
 }
+
+export const CORES_STATUS_REEMBOLSO: Record<StatusReembolso, CorConfig> = {
+  pendente: { label: 'Pendente', badge: 'bg-gray-100 text-gray-700 border-gray-300', hex: '#6b7280' },
+  lancado: { label: 'Lançado', badge: 'bg-amber-100 text-amber-700 border-amber-300', hex: '#f59e0b' },
+  recebido: { label: 'Recebido', badge: 'bg-green-100 text-green-700 border-green-300', hex: '#22c55e' },
+}
+
+export const STATUS_REEMBOLSO: StatusReembolso[] = ['pendente', 'lancado', 'recebido']
 
 export const CORES_PRIORIDADE: Record<Prioridade, CorConfig> = {
   Baixa: { label: 'Baixa', badge: 'bg-gray-100 text-gray-700 border-gray-300', hex: '#6b7280' },

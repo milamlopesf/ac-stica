@@ -77,6 +77,15 @@ function IconCobertura(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+function IconReembolso(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M14.5 9.5a2.5 2.5 0 0 0-2.5-1h-.5a2 2 0 0 0 0 4h1a2 2 0 0 1 0 4h-.5a2.5 2.5 0 0 1-2.5-1M12 7v1M12 16v1" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function NavLinks({ isEditor }: { isEditor: boolean }) {
   const pathname = usePathname()
 
@@ -87,6 +96,7 @@ export function NavLinks({ isEditor }: { isEditor: boolean }) {
     { href: '/normas', label: 'Normas/Manuais', icon: IconLivro, apenasEditor: false },
     { href: '/planilhas', label: 'Planilhas de Cálculo', icon: IconPlanilha, apenasEditor: true },
     { href: '/laudos', label: 'Laudos/Medições', icon: IconLaudo, apenasEditor: false },
+    { href: '/reembolsos', label: 'Reembolsos', icon: IconReembolso, apenasEditor: true },
     { href: '/paineis', label: 'Painéis', icon: IconPaineis, apenasEditor: false },
     { href: '/cobertura', label: 'Cobertura', icon: IconCobertura, apenasEditor: false },
   ].filter((link) => !link.apenasEditor || isEditor)

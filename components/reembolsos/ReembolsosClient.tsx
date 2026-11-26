@@ -1,0 +1,306 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import type { ReembolsoObra, StatusReembolso } from '@/lib/types/database'
+import { CORES_STATUS_REEMBOLSO, STATUS_REEMBOLSO } from '@/lib/utils/cores'
+import { BadgeSelecionavel } from '@/components/ui/BadgeSelecionavel'
+import { ComprovantePdfSlot } from './ComprovantePdfSlot'
+import { formatarData, hojeISO } from '@/lib/utils/data'
+import { formatarMoeda, formatarMesReferencia, mesReferencia } from '@/lib/utils/moeda'
+
+type ProjetoOpcao = { id: string; nome: string }
+
+function ordenar(lista: ReembolsoObra[]): ReembolsoObra[] {
+  return [...lista].sort((a, b) => {
+    if (a.data !== b.data) return a.data < b.data ? 1 : -1
+    return a.created_at < b.created_at ? 1 : -1
+  })
+}
+
+export function ReembolsosClient({
+  reembolsosIniciais,
+  projetos,
+  isEditor,
+}: {
+  reembolsosIniciais: ReembolsoObra[]
+  projetos: ProjetoOpcao[]
+  isEditor: boolean
+}) {
+  const supabase = createClient()
+  const [itens, setItens] = useState<ReembolsoObra[]>(ordenar(reembolsosIniciais))
+  const [mostrarForm, setMostrarForm] = useState(false)
+  const [criando, setCriando] = useState(false)
+  const [novoProjetoId, setNovoProjetoId] = useState('')
+  const [novaData, setNovaData] = useState(hojeISO())
+  const [novoValor, setNovoValor] = useState('')
+  const [erro, setErro] = useState('')
+
+  const projetosPorId = useMemo(() => new Map(projetos.map((p) => [p.id, p.nome])), [projetos])
+  const opcoesProjeto = useMemo(() => [...projetos].sort((a, b) => a.nome.localeCompare(b.nome)), [projetos])
+
+  const resumoMensal = useMemo(() => {
+    const porMes = new Map<string, { totalGasto: number; recebidoMesmoMes: number; recebidoDepois: number }>()
+    for (const r of itens) {
+      const mes = mesReferencia(r.data)
+      const atual = porMes.get(mes) ?? { totalGasto: 0, recebidoMesmoMes: 0, recebidoDepois: 0 }
+      atual.totalGasto += r.valor
+      if (r.status === 'recebido' && r.data_recebimento) {
+        if (mesReferencia(r.data_recebimento) === mes) atual.recebidoMesmoMes += r.valor
+        else atual.recebidoDepois += r.valor
+      }
+      porMes.set(mes, atual)
+    }
+    return Array.from(porMes.entries())
+      .sort(([a], [b]) => (a < b ? 1 : -1))
+      .map(([mes, valores]) => ({ mes, ...valores }))
+  }, [itens])
+
+  async function criarReembolso() {
+    if (!novoProjetoId) {
+      setErro('Escolha a obra.')
+      return
+    }
+    setErro('')
+    setCriando(true)
+    const { data, error } = await supabase
+      .from('reembolsos_obra')
+      .insert({
+        projeto_id: novoProjetoId,
+        data: novaData || hojeISO(),
+        valor: Number(novoValor) || 0,
+      })
+      .select()
+      .single()
+    setCriando(false)
+    if (error) {
+      setErro(error.message)
+      return
+    }
+    setItens((prev) => ordenar([data as ReembolsoObra, ...prev]))
+    setMostrarForm(false)
+    setNovoProjetoId('')
+    setNovaData(hojeISO())
+    setNovoValor('')
+  }
+
+  function atualizarLocal(id: string, patch: Partial<Omit<ReembolsoObra, 'id' | 'created_at'>>) {
+    setItens((prev) => ordenar(prev.map((r) => (r.id === id ? { ...r, ...patch } : r))))
+  }
+
+  async function salvarCampo(id: string, patch: Partial<Omit<ReembolsoObra, 'id' | 'created_at'>>) {
+    atualizarLocal(id, patch)
+    const { error } = await supabase.from('reembolsos_obra').update(patch).eq('id', id)
+    if (error) alert(`Erro ao salvar: ${error.message}`)
+  }
+
+  function alterarStatus(id: string, novoStatus: StatusReembolso) {
+    const atual = itens.find((r) => r.id === id)
+    const data_recebimento =
+      novoStatus === 'recebido' ? (atual?.data_recebimento ?? hojeISO()) : null
+    salvarCampo(id, { status: novoStatus, data_recebimento })
+  }
+
+  async function excluir(reembolso: ReembolsoObra) {
+    if (!confirm('Excluir este pedido de reembolso e os comprovantes anexados?')) return
+    const caminhos = [
+      reembolso.comprovante_ida_storage,
+      reembolso.comprovante_volta_storage,
+      reembolso.comprovante_casa_storage,
+    ].filter((c): c is string => !!c)
+    if (caminhos.length) await supabase.storage.from('reembolsos-obras').remove(caminhos)
+    const { error } = await supabase.from('reembolsos_obra').delete().eq('id', reembolso.id)
+    if (error) {
+      alert(`Erro ao excluir: ${error.message}`)
+      return
+    }
+    setItens((prev) => prev.filter((r) => r.id !== reembolso.id))
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">Reembolsos de Obra</h1>
+          <p className="text-sm text-gray-500">
+            Controle dos pedidos de reembolso de viagem a obra e seus comprovantes.
+          </p>
+        </div>
+        {isEditor && (
+          <button
+            onClick={() => setMostrarForm((v) => !v)}
+            className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+          >
+            {mostrarForm ? 'Cancelar' : '+ Novo pedido'}
+          </button>
+        )}
+      </div>
+
+      {mostrarForm && (
+        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-col gap-1">
+            <label className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Obra</label>
+            <select
+              value={novoProjetoId}
+              onChange={(e) => setNovoProjetoId(e.target.value)}
+              className="min-w-[14rem] rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            >
+              <option value="">Selecione...</option>
+              {opcoesProjeto.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Data</label>
+            <input
+              type="date"
+              value={novaData}
+              onChange={(e) => setNovaData(e.target.value)}
+              className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Valor (R$)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={novoValor}
+              onChange={(e) => setNovoValor(e.target.value)}
+              placeholder="0,00"
+              className="w-32 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+            />
+          </div>
+          <button
+            onClick={criarReembolso}
+            disabled={criando}
+            className="rounded-md bg-teal-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+          >
+            {criando ? 'Criando...' : 'Adicionar'}
+          </button>
+          {erro && <p className="text-sm text-red-600">{erro}</p>}
+        </div>
+      )}
+
+      {resumoMensal.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-100 text-left text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                <th className="px-4 py-2.5">Mês</th>
+                <th className="px-4 py-2.5">Total gasto</th>
+                <th className="px-4 py-2.5">Recebido no mesmo mês</th>
+                <th className="px-4 py-2.5">Recebido depois</th>
+              </tr>
+            </thead>
+            <tbody>
+              {resumoMensal.map((r) => (
+                <tr key={r.mes} className="border-b border-gray-50 last:border-0">
+                  <td className="px-4 py-2 font-medium text-gray-900">{formatarMesReferencia(r.mes)}</td>
+                  <td className="px-4 py-2 text-gray-700">{formatarMoeda(r.totalGasto)}</td>
+                  <td className="px-4 py-2 text-green-700">{formatarMoeda(r.recebidoMesmoMes)}</td>
+                  <td className="px-4 py-2 text-amber-700">{formatarMoeda(r.recebidoDepois)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {itens.length === 0 ? (
+        <p className="py-12 text-center text-sm text-gray-500">Nenhum pedido de reembolso registrado ainda.</p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {itens.map((r) => (
+            <div key={r.id} className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="truncate font-medium text-gray-900" title={projetosPorId.get(r.projeto_id)}>
+                    {projetosPorId.get(r.projeto_id) ?? 'Obra não encontrada'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                    {isEditor ? (
+                      <input
+                        type="date"
+                        key={`data-${r.id}`}
+                        defaultValue={r.data}
+                        onChange={(e) => salvarCampo(r.id, { data: e.target.value || hojeISO() })}
+                        className="rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+                      />
+                    ) : (
+                      <span>{formatarData(r.data)}</span>
+                    )}
+                    {isEditor ? (
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        key={`valor-${r.id}`}
+                        defaultValue={r.valor}
+                        onBlur={(e) => salvarCampo(r.id, { valor: Number(e.target.value) || 0 })}
+                        className="w-24 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+                      />
+                    ) : (
+                      <span>{formatarMoeda(r.valor)}</span>
+                    )}
+                    {r.status === 'recebido' && r.data_recebimento && (
+                      <span>Recebido em {formatarData(r.data_recebimento)}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <BadgeSelecionavel<StatusReembolso>
+                    valor={r.status}
+                    opcoes={STATUS_REEMBOLSO}
+                    cores={CORES_STATUS_REEMBOLSO}
+                    isEditor={isEditor}
+                    onSelecionar={(novo) => alterarStatus(r.id, novo)}
+                  />
+                  {isEditor && (
+                    <button
+                      onClick={() => excluir(r)}
+                      className="text-gray-400 hover:text-red-600"
+                      aria-label="Excluir pedido"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-1 gap-2 border-t border-gray-100 pt-3 sm:grid-cols-3">
+                <ComprovantePdfSlot
+                  reembolsoId={r.id}
+                  slot="ida"
+                  label="Ida p/ obra"
+                  caminho={r.comprovante_ida_storage}
+                  isEditor={isEditor}
+                  onChange={(novo) => salvarCampo(r.id, { comprovante_ida_storage: novo })}
+                />
+                <ComprovantePdfSlot
+                  reembolsoId={r.id}
+                  slot="volta"
+                  label="Volta da obra"
+                  caminho={r.comprovante_volta_storage}
+                  isEditor={isEditor}
+                  onChange={(novo) => salvarCampo(r.id, { comprovante_volta_storage: novo })}
+                />
+                <ComprovantePdfSlot
+                  reembolsoId={r.id}
+                  slot="casa"
+                  label="Ida/volta p/ casa"
+                  caminho={r.comprovante_casa_storage}
+                  isEditor={isEditor}
+                  onChange={(novo) => salvarCampo(r.id, { comprovante_casa_storage: novo })}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
