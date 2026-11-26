@@ -33,7 +33,6 @@ export function ReembolsosClient({
   const [criando, setCriando] = useState(false)
   const [novoProjetoId, setNovoProjetoId] = useState('')
   const [novaData, setNovaData] = useState(hojeISO())
-  const [novoValor, setNovoValor] = useState('')
   const [erro, setErro] = useState('')
 
   const projetosPorId = useMemo(() => new Map(projetos.map((p) => [p.id, p.nome])), [projetos])
@@ -68,7 +67,6 @@ export function ReembolsosClient({
       .insert({
         projeto_id: novoProjetoId,
         data: novaData || hojeISO(),
-        valor: Number(novoValor) || 0,
       })
       .select()
       .single()
@@ -81,17 +79,38 @@ export function ReembolsosClient({
     setMostrarForm(false)
     setNovoProjetoId('')
     setNovaData(hojeISO())
-    setNovoValor('')
   }
 
   function atualizarLocal(id: string, patch: Partial<Omit<ReembolsoObra, 'id' | 'created_at'>>) {
     setItens((prev) => ordenar(prev.map((r) => (r.id === id ? { ...r, ...patch } : r))))
   }
 
-  async function salvarCampo(id: string, patch: Partial<Omit<ReembolsoObra, 'id' | 'created_at'>>) {
+  async function salvarCampo(id: string, patch: Partial<Omit<ReembolsoObra, 'id' | 'created_at' | 'valor'>>) {
     atualizarLocal(id, patch)
     const { error } = await supabase.from('reembolsos_obra').update(patch).eq('id', id)
     if (error) alert(`Erro ao salvar: ${error.message}`)
+  }
+
+  // "valor" é calculado pelo banco (soma dos 3 comprovantes) — depois de
+  // gravar o valor do comprovante, busca a linha de volta pra pegar o total
+  // já recalculado em vez de tentar somar isso aqui também.
+  async function salvarValorComprovante(
+    id: string,
+    campo: 'valor_ida' | 'valor_volta' | 'valor_casa',
+    novoValor: number
+  ) {
+    const patch: Partial<Pick<ReembolsoObra, 'valor_ida' | 'valor_volta' | 'valor_casa'>> = { [campo]: novoValor }
+    const { data, error } = await supabase
+      .from('reembolsos_obra')
+      .update(patch)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) {
+      alert(`Erro ao salvar: ${error.message}`)
+      return
+    }
+    atualizarLocal(id, data as ReembolsoObra)
   }
 
   function alterarStatus(id: string, novoStatus: StatusReembolso) {
@@ -162,18 +181,6 @@ export function ReembolsosClient({
               className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
             />
           </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-[11px] font-medium uppercase tracking-wide text-gray-400">Valor (R$)</label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              value={novoValor}
-              onChange={(e) => setNovoValor(e.target.value)}
-              placeholder="0,00"
-              className="w-32 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
-            />
-          </div>
           <button
             onClick={criarReembolso}
             disabled={criando}
@@ -233,19 +240,7 @@ export function ReembolsosClient({
                     ) : (
                       <span>{formatarData(r.data)}</span>
                     )}
-                    {isEditor ? (
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        key={`valor-${r.id}`}
-                        defaultValue={r.valor}
-                        onBlur={(e) => salvarCampo(r.id, { valor: Number(e.target.value) || 0 })}
-                        className="w-24 rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
-                      />
-                    ) : (
-                      <span>{formatarMoeda(r.valor)}</span>
-                    )}
+                    <span className="font-medium text-gray-700">{formatarMoeda(r.valor)}</span>
                     {r.status === 'recebido' && r.data_recebimento && (
                       <span>Recebido em {formatarData(r.data_recebimento)}</span>
                     )}
@@ -277,24 +272,30 @@ export function ReembolsosClient({
                   slot="ida"
                   label="Ida p/ obra"
                   caminho={r.comprovante_ida_storage}
+                  valor={r.valor_ida}
                   isEditor={isEditor}
                   onChange={(novo) => salvarCampo(r.id, { comprovante_ida_storage: novo })}
+                  onChangeValor={(novo) => salvarValorComprovante(r.id, 'valor_ida', novo)}
                 />
                 <ComprovantePdfSlot
                   reembolsoId={r.id}
                   slot="volta"
                   label="Volta da obra"
                   caminho={r.comprovante_volta_storage}
+                  valor={r.valor_volta}
                   isEditor={isEditor}
                   onChange={(novo) => salvarCampo(r.id, { comprovante_volta_storage: novo })}
+                  onChangeValor={(novo) => salvarValorComprovante(r.id, 'valor_volta', novo)}
                 />
                 <ComprovantePdfSlot
                   reembolsoId={r.id}
                   slot="casa"
                   label="Ida/volta p/ casa"
                   caminho={r.comprovante_casa_storage}
+                  valor={r.valor_casa}
                   isEditor={isEditor}
                   onChange={(novo) => salvarCampo(r.id, { comprovante_casa_storage: novo })}
+                  onChangeValor={(novo) => salvarValorComprovante(r.id, 'valor_casa', novo)}
                 />
               </div>
             </div>

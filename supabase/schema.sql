@@ -166,11 +166,15 @@ create table pessoas_equipe (
 
 -- Controle de pedidos de reembolso de viagem a obra (aba "Reembolsos").
 -- "data" é o mês/dia de referência da viagem (usado pro resumo mensal);
--- data_recebimento só é preenchida quando o status vira "recebido".
+-- data_recebimento só é preenchida quando o status vira "recebido". "valor"
+-- é calculado automaticamente como a soma dos 3 comprovantes.
 create table reembolsos_obra (
   id uuid primary key default gen_random_uuid(),
   projeto_id uuid references projetos(id) on delete cascade not null,
-  valor numeric(12, 2) not null default 0 check (valor >= 0),
+  valor_ida numeric(12, 2) not null default 0 check (valor_ida >= 0),
+  valor_volta numeric(12, 2) not null default 0 check (valor_volta >= 0),
+  valor_casa numeric(12, 2) not null default 0 check (valor_casa >= 0),
+  valor numeric(12, 2) generated always as (valor_ida + valor_volta + valor_casa) stored,
   data date not null default current_date,
   status text not null default 'pendente' check (status in ('pendente', 'lancado', 'recebido')),
   data_recebimento date,

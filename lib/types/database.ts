@@ -86,6 +86,9 @@ export type Anexo = {
 export type ReembolsoObra = {
   id: string
   projeto_id: string
+  valor_ida: number
+  valor_volta: number
+  valor_casa: number
   valor: number
   data: string
   status: StatusReembolso
@@ -374,7 +377,9 @@ export type Database = {
         Insert: {
           id?: string
           projeto_id: string
-          valor?: number
+          valor_ida?: number
+          valor_volta?: number
+          valor_casa?: number
           data?: string
           status?: StatusReembolso
           data_recebimento?: string | null
@@ -383,7 +388,7 @@ export type Database = {
           comprovante_casa_storage?: string | null
           created_at?: string
         }
-        Update: Partial<Omit<ReembolsoObra, 'id' | 'created_at'>>
+        Update: Partial<Omit<ReembolsoObra, 'id' | 'created_at' | 'valor'>>
         Relationships: []
       }
       anexos: {

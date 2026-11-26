@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { sanitizarNomeArquivo } from '@/lib/utils/storage'
+import { formatarMoeda } from '@/lib/utils/moeda'
 
 const BUCKET = 'reembolsos-obras'
 
@@ -11,15 +12,19 @@ export function ComprovantePdfSlot({
   slot,
   label,
   caminho,
+  valor,
   isEditor,
   onChange,
+  onChangeValor,
 }: {
   reembolsoId: string
   slot: string
   label: string
   caminho: string | null
+  valor: number
   isEditor: boolean
   onChange: (novoCaminho: string | null) => void
+  onChangeValor: (novoValor: number) => void
 }) {
   const supabase = createClient()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -79,6 +84,20 @@ export function ComprovantePdfSlot({
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-md border border-gray-200 px-2.5 py-2">
       <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">{label}</p>
+      {isEditor ? (
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          key={`valor-${reembolsoId}-${slot}`}
+          defaultValue={valor}
+          onBlur={(e) => onChangeValor(Number(e.target.value) || 0)}
+          placeholder="Valor (R$)"
+          className="w-28 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm text-gray-700 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+        />
+      ) : (
+        <p className="text-sm text-gray-700">{formatarMoeda(valor)}</p>
+      )}
       {caminho ? (
         <div className="flex items-center justify-between gap-2">
           <button
