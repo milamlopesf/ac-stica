@@ -17,10 +17,22 @@ const MESES = [
   'Dezembro',
 ]
 
-// Recebe uma data (YYYY-MM-DD) ou já um "mês de referência" (YYYY-MM) e
-// devolve a chave "YYYY-MM" usada pra agrupar o resumo mensal.
+// Recebe uma data (YYYY-MM-DD) e devolve a chave "YYYY-MM" usada pra
+// agrupar o resumo mensal. Reembolso lançado depois do dia 15 do mês conta
+// pro mês seguinte (fechamento quinzenal).
 export function mesReferencia(data: string): string {
-  return data.slice(0, 7)
+  const [anoStr, mesStr, diaStr] = data.split('-')
+  let ano = Number(anoStr)
+  let mes = Number(mesStr)
+  const dia = Number(diaStr)
+  if (dia > 15) {
+    mes += 1
+    if (mes > 12) {
+      mes = 1
+      ano += 1
+    }
+  }
+  return `${ano}-${String(mes).padStart(2, '0')}`
 }
 
 export function formatarMesReferencia(mesRef: string): string {

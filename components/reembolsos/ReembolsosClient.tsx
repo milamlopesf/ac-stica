@@ -193,27 +193,32 @@ export function ReembolsosClient({
       )}
 
       {resumoMensal.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-gray-100 text-left text-[11px] font-medium uppercase tracking-wide text-gray-400">
-                <th className="px-4 py-2.5">Mês</th>
-                <th className="px-4 py-2.5">Total gasto</th>
-                <th className="px-4 py-2.5">Recebido no mesmo mês</th>
-                <th className="px-4 py-2.5">Recebido depois</th>
-              </tr>
-            </thead>
-            <tbody>
-              {resumoMensal.map((r) => (
-                <tr key={r.mes} className="border-b border-gray-50 last:border-0">
-                  <td className="px-4 py-2 font-medium text-gray-900">{formatarMesReferencia(r.mes)}</td>
-                  <td className="px-4 py-2 text-gray-700">{formatarMoeda(r.totalGasto)}</td>
-                  <td className="px-4 py-2 text-green-700">{formatarMoeda(r.recebidoMesmoMes)}</td>
-                  <td className="px-4 py-2 text-amber-700">{formatarMoeda(r.recebidoDepois)}</td>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-gray-400">
+            Pedido com data depois do dia 15 conta pro mês seguinte no resumo abaixo.
+          </p>
+          <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-100 text-left text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                  <th className="px-4 py-2.5">Mês</th>
+                  <th className="px-4 py-2.5">Total gasto</th>
+                  <th className="px-4 py-2.5">Recebido no mesmo mês</th>
+                  <th className="px-4 py-2.5">Recebido depois</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {resumoMensal.map((r) => (
+                  <tr key={r.mes} className="border-b border-gray-50 last:border-0">
+                    <td className="px-4 py-2 font-medium text-gray-900">{formatarMesReferencia(r.mes)}</td>
+                    <td className="px-4 py-2 text-gray-700">{formatarMoeda(r.totalGasto)}</td>
+                    <td className="px-4 py-2 text-green-700">{formatarMoeda(r.recebidoMesmoMes)}</td>
+                    <td className="px-4 py-2 text-amber-700">{formatarMoeda(r.recebidoDepois)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
