@@ -1,12 +1,24 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import clsx from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import { sanitizarNomeArquivo } from '@/lib/utils/storage'
-import { formatarMoeda } from '@/lib/utils/moeda'
 
 const BUCKET = 'reembolsos-obras'
 
+function IconPapel(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} {...props}>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 3v5h5M9 13h6M9 17h6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// Célula compacta: valor do comprovante + um único ícone de papel que serve
+// tanto pra ver o PDF já enviado quanto pra enviar um novo (clique abre o
+// arquivo se já existe, ou o seletor de arquivo se ainda não existe).
 export function ComprovantePdfSlot({
   reembolsoId,
   slot,
@@ -29,15 +41,13 @@ export function ComprovantePdfSlot({
   const supabase = createClient()
   const inputRef = useRef<HTMLInputElement>(null)
   const [enviando, setEnviando] = useState(false)
-  const [erro, setErro] = useState('')
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0]
     if (!arquivo) return
-    setErro('')
 
     if (arquivo.type !== 'application/pdf') {
-      setErro('Apenas PDF.')
+      alert('Apenas PDF.')
       if (inputRef.current) inputRef.current.value = ''
       return
     }
@@ -48,7 +58,7 @@ export function ComprovantePdfSlot({
     const { error: erroUpload } = await supabase.storage.from(BUCKET).upload(novoCaminho, arquivo)
     if (erroUpload) {
       setEnviando(false)
-      setErro(erroUpload.message)
+      alert(`Erro ao enviar o comprovante: ${erroUpload.message}`)
       return
     }
 
@@ -60,8 +70,11 @@ export function ComprovantePdfSlot({
     if (inputRef.current) inputRef.current.value = ''
   }
 
-  async function visualizar() {
-    if (!caminho) return
+  async function handleClick() {
+    if (!caminho) {
+      inputRef.current?.click()
+      return
+    }
     const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(caminho, 300)
     if (error || !data) {
       alert(`Erro ao abrir o arquivo: ${error?.message ?? ''}`)
@@ -70,7 +83,8 @@ export function ComprovantePdfSlot({
     window.open(data.signedUrl, '_blank')
   }
 
-  async function remover() {
+  async function remover(e: React.MouseEvent) {
+    e.stopPropagation()
     if (!caminho) return
     if (!confirm(`Remover o comprovante "${label}"?`)) return
     const { error } = await supabase.storage.from(BUCKET).remove([caminho])
@@ -82,8 +96,7 @@ export function ComprovantePdfSlot({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-md border border-gray-200 px-2.5 py-2">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">{label}</p>
+    <span className="flex min-w-0 items-center gap-1">
       {isEditor ? (
         <input
           type="number"
@@ -92,46 +105,39 @@ export function ComprovantePdfSlot({
           key={`valor-${reembolsoId}-${slot}`}
           defaultValue={valor}
           onBlur={(e) => onChangeValor(Number(e.target.value) || 0)}
-          placeholder="Valor (R$)"
-          className="w-28 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm text-gray-700 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+          className="w-14 min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-700 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
         />
       ) : (
-        <p className="text-sm text-gray-700">{formatarMoeda(valor)}</p>
+        <span className="w-14 truncate text-xs text-gray-700">{valor ? valor.toLocaleString('pt-BR') : '—'}</span>
       )}
-      {caminho ? (
-        <div className="flex items-center justify-between gap-2">
-          <button
-            onClick={visualizar}
-            className="truncate text-sm font-medium text-blue-700 hover:underline"
-          >
-            📄 Ver comprovante
-          </button>
-          {isEditor && (
-            <button
-              onClick={remover}
-              className="shrink-0 text-gray-400 hover:text-red-600"
-              aria-label={`Remover ${label}`}
-            >
-              ✕
-            </button>
+
+      <span className="group relative inline-flex shrink-0 items-center">
+        <button
+          onClick={handleClick}
+          disabled={enviando || (!isEditor && !caminho)}
+          title={caminho ? `Ver comprovante — ${label}` : isEditor ? `Enviar comprovante — ${label}` : label}
+          className={clsx(
+            'rounded p-0.5',
+            caminho ? 'text-teal-600 hover:bg-teal-50' : 'text-gray-300',
+            isEditor && !caminho && 'hover:bg-gray-100 hover:text-gray-500'
           )}
-        </div>
-      ) : isEditor ? (
-        <label className="inline-flex w-fit cursor-pointer items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-700">
-          {enviando ? 'Enviando...' : '+ Enviar PDF'}
-          <input
-            ref={inputRef}
-            type="file"
-            accept="application/pdf"
-            onChange={handleUpload}
-            disabled={enviando}
-            className="hidden"
-          />
-        </label>
-      ) : (
-        <p className="text-sm text-gray-400">—</p>
+        >
+          <IconPapel className="h-4 w-4" />
+        </button>
+        {caminho && isEditor && (
+          <button
+            onClick={remover}
+            aria-label={`Remover ${label}`}
+            className="absolute -top-1 -right-1 hidden h-3.5 w-3.5 items-center justify-center rounded-full bg-white text-[9px] leading-none text-gray-400 ring-1 ring-gray-200 group-hover:flex hover:text-red-600"
+          >
+            ✕
+          </button>
+        )}
+      </span>
+
+      {isEditor && (
+        <input ref={inputRef} type="file" accept="application/pdf" onChange={handleUpload} className="hidden" />
       )}
-      {erro && <p className="text-xs text-red-600">{erro}</p>}
-    </div>
+    </span>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import clsx from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import type { ReembolsoObra, StatusReembolso } from '@/lib/types/database'
 import { CORES_STATUS_REEMBOLSO, STATUS_REEMBOLSO } from '@/lib/utils/cores'
@@ -10,6 +11,10 @@ import { formatarData, hojeISO } from '@/lib/utils/data'
 import { formatarMoeda, formatarMesReferencia, mesReferencia } from '@/lib/utils/moeda'
 
 type ProjetoOpcao = { id: string; nome: string }
+
+const GRID_COLUNAS =
+  'grid items-center gap-x-3 ' +
+  'grid-cols-[10px_minmax(0,1fr)_108px_84px_88px_76px_76px_76px_20px]'
 
 function ordenar(lista: ReembolsoObra[]): ReembolsoObra[] {
   return [...lista].sort((a, b) => {
@@ -225,33 +230,37 @@ export function ReembolsosClient({
       {itens.length === 0 ? (
         <p className="py-12 text-center text-sm text-gray-500">Nenhum pedido de reembolso registrado ainda.</p>
       ) : (
-        <div className="flex flex-col gap-4">
-          {itens.map((r) => (
-            <div key={r.id} className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="truncate font-medium text-gray-900" title={projetosPorId.get(r.projeto_id)}>
-                    {projetosPorId.get(r.projeto_id) ?? 'Obra não encontrada'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                    {isEditor ? (
-                      <input
-                        type="date"
-                        key={`data-${r.id}`}
-                        defaultValue={r.data}
-                        onChange={(e) => salvarCampo(r.id, { data: e.target.value || hojeISO() })}
-                        className="rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
-                      />
-                    ) : (
-                      <span>{formatarData(r.data)}</span>
-                    )}
-                    <span className="font-medium text-gray-700">{formatarMoeda(r.valor)}</span>
-                    {r.status === 'recebido' && r.data_recebimento && (
-                      <span>Recebido em {formatarData(r.data_recebimento)}</span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
+        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+          <div className="min-w-[760px]">
+            <div
+              className={clsx(
+                GRID_COLUNAS,
+                'border-b border-gray-200 px-4 pb-2 pt-3 text-[11px] font-semibold tracking-wide text-gray-400 uppercase'
+              )}
+            >
+              <span />
+              <span>Projeto</span>
+              <span>Status</span>
+              <span>Valor total</span>
+              <span>Data</span>
+              <span>Ida</span>
+              <span>Volta</span>
+              <span>Casa</span>
+              <span />
+            </div>
+
+            {itens.map((r) => (
+              <div key={r.id} className={clsx(GRID_COLUNAS, 'border-b border-gray-50 px-4 py-2.5 last:border-0')}>
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: CORES_STATUS_REEMBOLSO[r.status].hex }}
+                />
+
+                <span className="min-w-0 truncate text-sm font-medium text-gray-900" title={projetosPorId.get(r.projeto_id)}>
+                  {projetosPorId.get(r.projeto_id) ?? 'Obra não encontrada'}
+                </span>
+
+                <span className="min-w-0">
                   <BadgeSelecionavel<StatusReembolso>
                     valor={r.status}
                     opcoes={STATUS_REEMBOLSO}
@@ -259,19 +268,27 @@ export function ReembolsosClient({
                     isEditor={isEditor}
                     onSelecionar={(novo) => alterarStatus(r.id, novo)}
                   />
-                  {isEditor && (
-                    <button
-                      onClick={() => excluir(r)}
-                      className="text-gray-400 hover:text-red-600"
-                      aria-label="Excluir pedido"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              </div>
+                </span>
 
-              <div className="mt-3 grid grid-cols-1 gap-2 border-t border-gray-100 pt-3 sm:grid-cols-3">
+                <span className="truncate text-xs font-medium text-gray-700">{formatarMoeda(r.valor)}</span>
+
+                <span
+                  className="min-w-0"
+                  title={r.status === 'recebido' && r.data_recebimento ? `Recebido em ${formatarData(r.data_recebimento)}` : undefined}
+                >
+                  {isEditor ? (
+                    <input
+                      type="date"
+                      key={`data-${r.id}`}
+                      defaultValue={r.data}
+                      onChange={(e) => salvarCampo(r.id, { data: e.target.value || hojeISO() })}
+                      className="w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-600 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+                    />
+                  ) : (
+                    <span className="truncate text-xs text-gray-600">{formatarData(r.data)}</span>
+                  )}
+                </span>
+
                 <ComprovantePdfSlot
                   reembolsoId={r.id}
                   slot="ida"
@@ -302,9 +319,21 @@ export function ReembolsosClient({
                   onChange={(novo) => salvarCampo(r.id, { comprovante_casa_storage: novo })}
                   onChangeValor={(novo) => salvarValorComprovante(r.id, 'valor_casa', novo)}
                 />
+
+                {isEditor ? (
+                  <button
+                    onClick={() => excluir(r)}
+                    className="shrink-0 text-gray-300 hover:text-red-600"
+                    aria-label="Excluir pedido"
+                  >
+                    ✕
+                  </button>
+                ) : (
+                  <span />
+                )}
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>
