@@ -8,7 +8,7 @@ import { CORES_STATUS_REEMBOLSO, STATUS_REEMBOLSO } from '@/lib/utils/cores'
 import { BadgeSelecionavel } from '@/components/ui/BadgeSelecionavel'
 import { ComprovantePdfSlot } from './ComprovantePdfSlot'
 import { formatarData, hojeISO } from '@/lib/utils/data'
-import { formatarMoeda, formatarMesReferencia, mesReferencia } from '@/lib/utils/moeda'
+import { formatarMoeda, formatarMesReferencia, mesReferencia, diaDoMes } from '@/lib/utils/moeda'
 
 type ProjetoOpcao = { id: string; nome: string }
 
@@ -43,16 +43,19 @@ export function ReembolsosClient({
   const projetosPorId = useMemo(() => new Map(projetos.map((p) => [p.id, p.nome])), [projetos])
   const opcoesProjeto = useMemo(() => [...projetos].sort((a, b) => a.nome.localeCompare(b.nome)), [projetos])
 
+  // Total gasto do mês = tudo com "data" naquele mês, sem deslocar nada.
+  // Dentro desse total, o que foi lançado até o dia 15 conta como "recebido
+  // no mesmo mês" e o que foi lançado depois do dia 15 conta como "recebido
+  // depois" — por isso total gasto = recebido no mesmo mês + recebido
+  // depois sempre.
   const resumoMensal = useMemo(() => {
     const porMes = new Map<string, { totalGasto: number; recebidoMesmoMes: number; recebidoDepois: number }>()
     for (const r of itens) {
       const mes = mesReferencia(r.data)
       const atual = porMes.get(mes) ?? { totalGasto: 0, recebidoMesmoMes: 0, recebidoDepois: 0 }
       atual.totalGasto += r.valor
-      if (r.status === 'recebido' && r.data_recebimento) {
-        if (mesReferencia(r.data_recebimento) === mes) atual.recebidoMesmoMes += r.valor
-        else atual.recebidoDepois += r.valor
-      }
+      if (diaDoMes(r.data) <= 15) atual.recebidoMesmoMes += r.valor
+      else atual.recebidoDepois += r.valor
       porMes.set(mes, atual)
     }
     return Array.from(porMes.entries())
@@ -200,7 +203,8 @@ export function ReembolsosClient({
       {resumoMensal.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-gray-400">
-            Pedido com data depois do dia 15 conta pro mês seguinte no resumo abaixo.
+            O total gasto do mês soma pela data do pedido. Dentro desse total, até o dia 15 conta em
+            &quot;recebido no mesmo mês&quot; e depois do dia 15 conta em &quot;recebido depois&quot;.
           </p>
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
