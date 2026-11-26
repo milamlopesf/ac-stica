@@ -38,6 +38,7 @@ export function ProjetoDetalhePanel({
   projeto,
   isEditor,
   fotosEquipe,
+  diretoresExistentes = [],
   gerentesExistentes = [],
   outrosProjetos = [],
   projetoVinculado,
@@ -49,6 +50,7 @@ export function ProjetoDetalhePanel({
   projeto: Projeto
   isEditor: boolean
   fotosEquipe?: Map<string, string>
+  diretoresExistentes?: string[]
   gerentesExistentes?: string[]
   outrosProjetos?: Projeto[]
   projetoVinculado?: Projeto
@@ -234,6 +236,7 @@ export function ProjetoDetalhePanel({
         <ProjetoFormModal
           projeto={projeto}
           outrosProjetos={outrosProjetos}
+          diretoresExistentes={diretoresExistentes}
           gerentesExistentes={gerentesExistentes}
           onFechar={() => setEditando(false)}
           onSalvo={(p) => {

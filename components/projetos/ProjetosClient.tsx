@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import clsx from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import type { Etapa, Projeto, StatusProjeto } from '@/lib/types/database'
-import { CORES_STATUS, ETAPAS, STATUS_PROJETO } from '@/lib/utils/cores'
+import { CORES_STATUS, ETAPAS, STATUS_PROJETO, DIRETORES } from '@/lib/utils/cores'
 import { hojeISO } from '@/lib/utils/data'
 import { estaAtrasado } from '@/lib/utils/projetos'
 import { buscarFotosEquipe } from '@/lib/utils/pessoas'
@@ -102,6 +102,10 @@ export function ProjetosClient({
   const diretores = useMemo(
     () => Array.from(new Set(projetos.map((p) => p.diretor).filter(Boolean))) as string[],
     [projetos]
+  )
+  const diretoresParaSugestao = useMemo(
+    () => Array.from(new Set([...DIRETORES, ...diretores])).sort((a, b) => a.localeCompare(b)),
+    [diretores]
   )
   const gerentes = useMemo(
     () => Array.from(new Set(projetos.map((p) => p.gerente).filter(Boolean))) as string[],
@@ -422,6 +426,7 @@ export function ProjetosClient({
           projeto={selecionado}
           isEditor={isEditor}
           fotosEquipe={fotosEquipe}
+          diretoresExistentes={diretoresParaSugestao}
           gerentesExistentes={gerentes}
           outrosProjetos={projetos.filter((p) => p.id !== selecionado.id)}
           projetoVinculado={
@@ -439,6 +444,7 @@ export function ProjetosClient({
       {modalNovoAberto && (
         <ProjetoFormModal
           outrosProjetos={projetos}
+          diretoresExistentes={diretoresParaSugestao}
           gerentesExistentes={gerentes}
           onFechar={() => setModalNovoAberto(false)}
           onSalvo={handleProjetoCriado}
