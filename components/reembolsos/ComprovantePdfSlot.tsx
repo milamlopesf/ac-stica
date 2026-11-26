@@ -105,10 +105,10 @@ export function ComprovantePdfSlot({
           key={`valor-${reembolsoId}-${slot}`}
           defaultValue={valor}
           onBlur={(e) => onChangeValor(Number(e.target.value) || 0)}
-          className="w-14 min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-700 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+          className="w-16 min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-700 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
         />
       ) : (
-        <span className="w-14 truncate text-xs text-gray-700">{valor ? valor.toLocaleString('pt-BR') : '—'}</span>
+        <span className="w-16 truncate text-xs text-gray-700">{valor ? valor.toLocaleString('pt-BR') : '—'}</span>
       )}
 
       <span className="group relative inline-flex shrink-0 items-center">

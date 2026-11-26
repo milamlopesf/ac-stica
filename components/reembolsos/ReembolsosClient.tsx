@@ -14,7 +14,7 @@ type ProjetoOpcao = { id: string; nome: string }
 
 const GRID_COLUNAS =
   'grid items-center gap-x-3 ' +
-  'grid-cols-[10px_minmax(0,1fr)_108px_84px_88px_76px_76px_76px_20px]'
+  'grid-cols-[10px_minmax(0,1fr)_108px_92px_118px_96px_96px_96px_20px]'
 
 function ordenar(lista: ReembolsoObra[]): ReembolsoObra[] {
   return [...lista].sort((a, b) => {
@@ -235,7 +235,7 @@ export function ReembolsosClient({
         <p className="py-12 text-center text-sm text-gray-500">Nenhum pedido de reembolso registrado ainda.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-          <div className="min-w-[760px]">
+          <div className="min-w-[900px]">
             <div
               className={clsx(
                 GRID_COLUNAS,
