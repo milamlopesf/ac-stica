@@ -244,12 +244,12 @@ export function ReembolsosClient({
             >
               <span />
               <span>Projeto</span>
-              <span>Status</span>
+              <span className="pl-[11px]">Status</span>
               <span>Valor total</span>
-              <span>Data</span>
-              <span>Ida</span>
-              <span>Volta</span>
-              <span>Casa</span>
+              <span className="pl-[5px]">Data</span>
+              <span className="pl-[5px]">Ida</span>
+              <span className="pl-[5px]">Volta</span>
+              <span className="pl-[5px]">Casa</span>
               <span />
             </div>
 
