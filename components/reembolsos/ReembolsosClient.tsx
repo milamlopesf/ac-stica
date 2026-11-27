@@ -14,7 +14,7 @@ type ProjetoOpcao = { id: string; nome: string }
 
 const GRID_COLUNAS =
   'grid items-center gap-x-3 ' +
-  'grid-cols-[10px_minmax(0,1fr)_108px_92px_118px_96px_96px_96px_20px]'
+  'grid-cols-[10px_minmax(0,1fr)_108px_92px_132px_96px_96px_96px_20px]'
 
 function ordenar(lista: ReembolsoObra[]): ReembolsoObra[] {
   return [...lista].sort((a, b) => {
@@ -235,7 +235,7 @@ export function ReembolsosClient({
         <p className="py-12 text-center text-sm text-gray-500">Nenhum pedido de reembolso registrado ainda.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-          <div className="min-w-[900px]">
+          <div className="min-w-[920px]">
             <div
               className={clsx(
                 GRID_COLUNAS,
@@ -246,7 +246,7 @@ export function ReembolsosClient({
               <span>Projeto</span>
               <span className="pl-[11px]">Status</span>
               <span>Valor total</span>
-              <span className="pl-[5px]">Data</span>
+              <span className="text-center">Data</span>
               <span className="pl-[5px]">Ida</span>
               <span className="pl-[5px]">Volta</span>
               <span className="pl-[5px]">Casa</span>
@@ -286,10 +286,10 @@ export function ReembolsosClient({
                       key={`data-${r.id}`}
                       defaultValue={r.data}
                       onChange={(e) => salvarCampo(r.id, { data: e.target.value || hojeISO() })}
-                      className="w-full min-w-0 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-600 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
+                      className="mx-auto block rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-600 hover:border-gray-300 focus:border-teal-400 focus:bg-white focus:outline-none"
                     />
                   ) : (
-                    <span className="truncate text-xs text-gray-600">{formatarData(r.data)}</span>
+                    <span className="block truncate text-center text-xs text-gray-600">{formatarData(r.data)}</span>
                   )}
                 </span>
 
