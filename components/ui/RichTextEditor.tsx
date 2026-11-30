@@ -212,6 +212,7 @@ export function RichTextEditor({
   placeholder,
   className,
   pastaImagens,
+  autoFocar = false,
 }: {
   value: string
   onChange?: (html: string) => void
@@ -222,6 +223,8 @@ export function RichTextEditor({
   className?: string
   /** Quando definido, habilita colar/soltar/inserir imagens, guardadas nesta pasta do bucket. */
   pastaImagens?: string
+  /** Foca o editor assim que ele montar (ex.: ao entrar em modo de edição). */
+  autoFocar?: boolean
 }) {
   const supabase = createClient()
   const inputImagemRef = useRef<HTMLInputElement>(null)
@@ -294,6 +297,11 @@ export function RichTextEditor({
   useEffect(() => {
     editor?.setEditable(editable)
   }, [editable, editor])
+
+  useEffect(() => {
+    if (autoFocar && editor) editor.commands.focus('end')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor])
 
   if (!editor) return null
 

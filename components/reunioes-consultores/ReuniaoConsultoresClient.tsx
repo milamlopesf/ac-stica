@@ -33,6 +33,18 @@ export function ReuniaoConsultoresClient({
   const [itens, setItens] = useState<ReuniaoComTarefas[]>(reunioesIniciais)
   const [criando, setCriando] = useState(false)
   const [novaTarefaTexto, setNovaTarefaTexto] = useState<Record<string, string>>({})
+  const [atasEditando, setAtasEditando] = useState<Set<string>>(new Set())
+
+  function abrirEdicaoAta(id: string) {
+    setAtasEditando((prev) => new Set(prev).add(id))
+  }
+  function fecharEdicaoAta(id: string) {
+    setAtasEditando((prev) => {
+      const novo = new Set(prev)
+      novo.delete(id)
+      return novo
+    })
+  }
 
   async function novaReuniao() {
     setCriando(true)
@@ -252,13 +264,41 @@ export function ReuniaoConsultoresClient({
 
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-gray-400">Ata</p>
-                  <RichTextEditor
-                    value={reuniao.pauta ?? ''}
-                    editable={isEditor}
-                    mostrarBarra={isEditor}
-                    placeholder={isEditor ? 'Pauta e observações da reunião...' : undefined}
-                    onBlur={(html) => salvarCampo(reuniao.id, 'pauta', html)}
-                  />
+                  {isEditor && atasEditando.has(reuniao.id) ? (
+                    <RichTextEditor
+                      value={reuniao.pauta ?? ''}
+                      editable
+                      mostrarBarra
+                      autoFocar
+                      placeholder="Pauta e observações da reunião..."
+                      onBlur={(html) => {
+                        salvarCampo(reuniao.id, 'pauta', html)
+                        fecharEdicaoAta(reuniao.id)
+                      }}
+                    />
+                  ) : isEditor ? (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => abrirEdicaoAta(reuniao.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          abrirEdicaoAta(reuniao.id)
+                        }
+                      }}
+                      className="cursor-text rounded-md px-1.5 py-1 hover:bg-gray-50"
+                      title="Clique para editar"
+                    >
+                      {htmlEstaVazio(reuniao.pauta ?? '') ? (
+                        <p className="text-sm text-gray-400">Clique para adicionar a ata...</p>
+                      ) : (
+                        <RichTextEditor value={reuniao.pauta ?? ''} editable={false} mostrarBarra={false} />
+                      )}
+                    </div>
+                  ) : (
+                    <RichTextEditor value={reuniao.pauta ?? ''} editable={false} mostrarBarra={false} />
+                  )}
                 </div>
 
                 <div className="mt-4 border-t border-gray-100 pt-3">
