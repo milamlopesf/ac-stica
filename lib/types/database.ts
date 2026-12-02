@@ -92,6 +92,7 @@ export type ReembolsoObra = {
   valor: number
   data: string
   status: StatusReembolso
+  data_previsao_pagamento: string | null
   data_recebimento: string | null
   comprovante_ida_storage: string | null
   comprovante_volta_storage: string | null
@@ -382,6 +383,7 @@ export type Database = {
           valor_casa?: number
           data?: string
           status?: StatusReembolso
+          data_previsao_pagamento?: string | null
           data_recebimento?: string | null
           comprovante_ida_storage?: string | null
           comprovante_volta_storage?: string | null

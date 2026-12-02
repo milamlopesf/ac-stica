@@ -177,6 +177,7 @@ create table reembolsos_obra (
   valor numeric(12, 2) generated always as (valor_ida + valor_volta + valor_casa) stored,
   data date not null default current_date,
   status text not null default 'pendente' check (status in ('pendente', 'lancado', 'recebido')),
+  data_previsao_pagamento date,
   data_recebimento date,
   comprovante_ida_storage text,
   comprovante_volta_storage text,
