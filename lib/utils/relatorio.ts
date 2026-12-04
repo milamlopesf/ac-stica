@@ -622,7 +622,7 @@ async function construirHtmlVistoria(params: ParametrosRelatorioVistoria): Promi
               if (!blob) return ''
               const preparada = await prepararFotoVistoria(blob)
               if (!preparada) return ''
-              return `<img src="data:image/jpeg;base64,${preparada.base64}" style="max-width:260px;max-height:260px;border-radius:6px;margin:4px 6px 4px 0;" />`
+              return `<img src="data:image/jpeg;base64,${preparada.base64}" width="190" height="190" style="width:190px;height:190px;object-fit:cover;border-radius:6px;margin:0 8px 8px 0;display:block;" />`
             })
           )
         ).join('')
@@ -632,7 +632,7 @@ async function construirHtmlVistoria(params: ParametrosRelatorioVistoria): Promi
           <p class="item-titulo">${escapeHtml(it.ambiente)}${it.andar ? ` <span style="color:#b0b7bf;font-weight:400;">— ${escapeHtml(it.andar)}</span>` : ''}</p>
           <p class="meta"><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:2px 10px;border-radius:999px;border:1.5px solid #0f766e;color:#0f766e;">${escapeHtml(it.item)}</span></p>
           ${it.descricao ? `<p class="texto-conteudo">${paraHtmlComQuebras(it.descricao)}</p>` : ''}
-          ${fotosHtml ? `<div style="margin-top:8px;">${fotosHtml}</div>` : ''}
+          ${fotosHtml ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;">${fotosHtml}</div>` : ''}
         </li>`
       })
     )
@@ -703,12 +703,25 @@ export async function gerarPdfVistoriaBlob(params: ParametrosRelatorioVistoria):
   // quebra a geração do PDF.
   const html2canvasPro = (await import('html2canvas-pro')).default
 
-  const pdf = new jsPDF({ unit: 'px', format: 'a4' })
-  // Dimensões reais da página (unit:'px' já converte o preset 'a4' pra
-  // pixels a 96dpi) — renderiza o conteúdo com essa largura exata pra não
-  // sobrar nem faltar nada na borda direita.
-  const larguraPagina = pdf.internal.pageSize.getWidth()
-  const alturaPagina = pdf.internal.pageSize.getHeight()
+  // jsPDF com unit:'px' NÃO usa 96dpi (a conversão interna dele de pt pra
+  // "px" dá uma página bem menor, ~446px de largura pra A4) — se a gente
+  // renderizasse o HTML nessa largura, o layout todo ficaria espremido e,
+  // ao ser esticado de volta pro tamanho real da página, texto e imagens
+  // saem ampliados (daí a fonte "gigante") e itens que pareciam caber
+  // acabavam estourando a altura da página. Por isso o jsPDF fica em 'pt'
+  // (unidade exata, sem ambiguidade) e a gente mesmo converte pra pixel a
+  // 96dpi — o "px" de verdade do CSS — só pra decidir layout e cortes.
+  const PX_POR_PT = 96 / 72
+  const PT_POR_PX = 72 / 96
+
+  const pdf = new jsPDF({ unit: 'pt', format: 'a4' })
+  const larguraPaginaPt = pdf.internal.pageSize.getWidth()
+  const alturaPaginaPt = pdf.internal.pageSize.getHeight()
+  // Dimensões da página em pixels CSS a 96dpi — usadas pra renderizar o
+  // conteúdo com essa largura exata, pra não sobrar nem faltar nada na
+  // borda direita, e pra decidir onde cortar cada página.
+  const larguraPagina = larguraPaginaPt * PX_POR_PT
+  const alturaPagina = alturaPaginaPt * PX_POR_PT
 
   const iframe = document.createElement('iframe')
   iframe.style.position = 'fixed'
@@ -761,9 +774,14 @@ export async function gerarPdfVistoriaBlob(params: ParametrosRelatorioVistoria):
     iframe.style.height = `${alturaConteudo}px`
 
     // Pontos de corte "seguros": topo/base de cada bloco que não pode ser
-    // partido ao meio (cabeçalho, título, cada item da lista, rodapé).
+    // partido ao meio (cabeçalho, título, cada item da lista, rodapé). As
+    // fotos de cada item também entram aqui: se um item com várias fotos
+    // não couber inteiro na página, o corte cai entre duas fotos (ou entre
+    // a descrição e a primeira foto) em vez de cortar uma foto ao meio.
     const elementosAtomicos = Array.from(
-      doc.querySelectorAll<HTMLElement>('header, .cabecalho-titulo, .subtitulo, section > ul > li, footer')
+      doc.querySelectorAll<HTMLElement>(
+        'header, .cabecalho-titulo, .subtitulo, section > ul > li, section > ul > li img, footer'
+      )
     )
     const limites = new Set<number>([0, alturaConteudo])
     for (const el of elementosAtomicos) {
@@ -821,8 +839,8 @@ export async function gerarPdfVistoriaBlob(params: ParametrosRelatorioVistoria):
         canvasCompleto.width,
         alturaFatiaPx
       )
-      const alturaFatiaPdf = alturaFatiaPx / escala
-      pdf.addImage(fatia.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, larguraPagina, alturaFatiaPdf)
+      const alturaFatiaPdf = (alturaFatiaPx / escala) * PT_POR_PX
+      pdf.addImage(fatia.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, larguraPaginaPt, alturaFatiaPdf)
     })
 
     return pdf.output('blob')

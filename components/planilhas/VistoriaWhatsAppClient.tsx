@@ -94,6 +94,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   const [salvando, setSalvando] = useState(false)
   const [gerandoExcel, setGerandoExcel] = useState(false)
   const [salvo, setSalvo] = useState(false)
+  const [andarUnico, setAndarUnico] = useState('')
 
   const projetoSelecionado = projetos.find((p) => p.id === projetoId) ?? null
 
@@ -180,10 +181,20 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
     setSalvo(false)
   }
 
+  function aplicarAndarUnico() {
+    const valor = andarUnico.trim()
+    if (!valor) return
+    setResultado(
+      (prev) => prev && { ...prev, itens: ordenarItensVistoria(prev.itens.map((it) => ({ ...it, andar: valor }))) }
+    )
+    setSalvo(false)
+  }
+
   function recomecar() {
     setResultado(null)
     setErro('')
     setSalvo(false)
+    setAndarUnico('')
   }
 
   async function baixarExcel() {
@@ -388,6 +399,25 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
             </button>
           </div>
 
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+            <div>
+              <label className="text-xs text-gray-500">Vistoria de 1 andar só? Preencha aqui uma vez</label>
+              <input
+                value={andarUnico}
+                onChange={(e) => setAndarUnico(e.target.value)}
+                placeholder="Ex: 17"
+                className="mt-1 w-28 rounded-md border border-gray-300 px-2 py-1 text-sm"
+              />
+            </div>
+            <button
+              onClick={aplicarAndarUnico}
+              disabled={!andarUnico.trim()}
+              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Aplicar a todos os itens
+            </button>
+          </div>
+
           <p className="text-sm text-gray-500">
             Confira cada ocorrência abaixo — ambiente, tipo, descrição e fotos — antes de gerar o arquivo. Itens com
             pontos de atenção vêm destacados.
@@ -413,7 +443,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
                       className="w-40 rounded-md border border-gray-300 px-2 py-1 text-sm font-medium"
                     />
                     <input
-                      key={`andar-${it.id}`}
+                      key={`andar-${it.id}-${it.andar}`}
                       defaultValue={it.andar}
                       onBlur={(e) => atualizarEReordenar(it.id, { andar: e.target.value })}
                       placeholder="Andar"
