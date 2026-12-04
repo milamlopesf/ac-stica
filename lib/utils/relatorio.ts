@@ -622,7 +622,7 @@ async function construirHtmlVistoria(params: ParametrosRelatorioVistoria): Promi
               if (!blob) return ''
               const preparada = await prepararFotoVistoria(blob)
               if (!preparada) return ''
-              return `<img src="data:image/jpeg;base64,${preparada.base64}" width="190" height="190" style="width:190px;height:190px;object-fit:cover;border-radius:6px;margin:0 8px 8px 0;display:block;" />`
+              return `<img src="data:image/jpeg;base64,${preparada.base64}" width="190" height="190" style="width:190px;height:190px;object-fit:contain;background:#f3f4f6;border-radius:6px;margin:0 8px 8px 0;display:block;" />`
             })
           )
         ).join('')
