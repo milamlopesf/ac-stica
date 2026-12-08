@@ -1,3 +1,5 @@
+import type { ItemVistoria } from '@/lib/utils/vistoria'
+
 export type Etapa = 'DNN' | 'EP' | 'AP' | 'EX' | 'OBRA' | 'GARANTIA'
 
 export type StatusProjeto =
@@ -98,6 +100,15 @@ export type ReembolsoObra = {
   comprovante_volta_storage: string | null
   comprovante_casa_storage: string | null
   created_at: string
+}
+
+export type VistoriaRascunho = {
+  id: string
+  projeto_id: string
+  data: string | null
+  itens: ItemVistoria[]
+  fotos: Record<string, string>
+  updated_at: string
 }
 
 export type CampoHistorico = 'etapa' | 'status'
@@ -391,6 +402,19 @@ export type Database = {
           created_at?: string
         }
         Update: Partial<Omit<ReembolsoObra, 'id' | 'created_at' | 'valor'>>
+        Relationships: []
+      }
+      vistoria_rascunhos: {
+        Row: VistoriaRascunho
+        Insert: {
+          id?: string
+          projeto_id: string
+          data?: string | null
+          itens?: ItemVistoria[]
+          fotos?: Record<string, string>
+          updated_at?: string
+        }
+        Update: Partial<Omit<VistoriaRascunho, 'id'>>
         Relationships: []
       }
       anexos: {

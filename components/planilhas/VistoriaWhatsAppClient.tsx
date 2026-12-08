@@ -11,6 +11,7 @@ import { extrairArquivosVistoria } from '@/lib/utils/vistoriaArquivos'
 import { gerarExcelVistoria } from '@/lib/utils/vistoriaExcel'
 import { emitirRelatorioVistoria, gerarPdfVistoriaBlob } from '@/lib/utils/relatorio'
 import { sanitizarNomeArquivo } from '@/lib/utils/storage'
+import { carregarRascunho, excluirRascunho, salvarRascunho, verificarRascunho } from '@/lib/utils/vistoriaRascunho'
 import { ProjetoPickerTR } from './ProjetoPickerTR'
 
 const TIPOS: TipoItemVistoria[] = ['DIVISÓRIAS', 'DRYWALL', 'INSTALAÇÃO']
@@ -95,8 +96,66 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   const [gerandoExcel, setGerandoExcel] = useState(false)
   const [salvo, setSalvo] = useState(false)
   const [andarUnico, setAndarUnico] = useState('')
+  const [rascunhoDisponivel, setRascunhoDisponivel] = useState<{ atualizadoEm: string } | null>(null)
+  const [carregandoRascunho, setCarregandoRascunho] = useState(false)
+  const [statusRascunho, setStatusRascunho] = useState<'salvando' | 'salvo' | null>(null)
+  const rascunhoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const projetoSelecionado = projetos.find((p) => p.id === projetoId) ?? null
+
+  // Ao escolher o projeto (antes de subir a conversa), checa se já existe
+  // um rascunho salvo pra oferecer continuar em vez de começar do zero.
+  useEffect(() => {
+    if (!projetoId || resultado) {
+      setRascunhoDisponivel(null)
+      return
+    }
+    let ativo = true
+    verificarRascunho(supabase, projetoId).then((r) => {
+      if (ativo) setRascunhoDisponivel(r)
+    })
+    return () => {
+      ativo = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projetoId, resultado])
+
+  // Salva o rascunho automaticamente (com um pequeno atraso) sempre que algo
+  // muda na revisão, pra não perder o trabalho se a tela fechar.
+  useEffect(() => {
+    if (!resultado || !projetoId) return
+    if (rascunhoTimeout.current) clearTimeout(rascunhoTimeout.current)
+    rascunhoTimeout.current = setTimeout(() => {
+      setStatusRascunho('salvando')
+      salvarRascunho(supabase, projetoId, resultado)
+        .then(() => setStatusRascunho('salvo'))
+        .catch(() => setStatusRascunho(null))
+    }, 1500)
+    return () => {
+      if (rascunhoTimeout.current) clearTimeout(rascunhoTimeout.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultado, projetoId])
+
+  async function continuarRascunho() {
+    if (!projetoId) return
+    setCarregandoRascunho(true)
+    const rascunho = await carregarRascunho(supabase, projetoId)
+    setCarregandoRascunho(false)
+    if (!rascunho) {
+      setRascunhoDisponivel(null)
+      return
+    }
+    setResultado({ itens: rascunho.itens, data: rascunho.data, fotos: rascunho.fotos })
+    setRascunhoDisponivel(null)
+    setSalvo(false)
+  }
+
+  async function descartarRascunho() {
+    if (!projetoId) return
+    setRascunhoDisponivel(null)
+    await excluirRascunho(supabase, projetoId)
+  }
 
   async function handleArquivos(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivos = Array.from(e.target.files ?? [])
@@ -191,10 +250,12 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   }
 
   function recomecar() {
+    if (projetoId) excluirRascunho(supabase, projetoId)
     setResultado(null)
     setErro('')
     setSalvo(false)
     setAndarUnico('')
+    setStatusRascunho(null)
   }
 
   async function baixarExcel() {
@@ -257,6 +318,8 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
       })
       await enviarAnexo(nomeArquivoVistoria(projetoSelecionado?.nome ?? 'vistoria', resultado.data, 'pdf'), blobPdf)
 
+      await excluirRascunho(supabase, projetoId)
+      setStatusRascunho(null)
       setSalvo(true)
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro ao salvar no projeto.')
@@ -282,6 +345,30 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
 
       {erro && (
         <div className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>
+      )}
+
+      {rascunhoDisponivel && !resultado && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
+          <p className="text-sm text-amber-800">
+            Você tem uma vistoria em andamento desse projeto, salva automaticamente em{' '}
+            {new Date(rascunhoDisponivel.atualizadoEm).toLocaleString('pt-BR')}.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              onClick={descartarRascunho}
+              className="rounded-md border border-amber-300 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100"
+            >
+              Começar nova
+            </button>
+            <button
+              onClick={continuarRascunho}
+              disabled={carregandoRascunho}
+              className="rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60"
+            >
+              {carregandoRascunho ? 'Carregando...' : 'Continuar rascunho'}
+            </button>
+          </div>
+        </div>
       )}
 
       {!resultado ? (
@@ -391,12 +478,19 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
                 </div>
               )}
             </div>
-            <button
-              onClick={recomecar}
-              className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              Recomeçar
-            </button>
+            <div className="flex shrink-0 items-center gap-3">
+              {statusRascunho && (
+                <span className="text-xs text-gray-400">
+                  {statusRascunho === 'salvando' ? 'Salvando rascunho...' : '✓ Rascunho salvo automaticamente'}
+                </span>
+              )}
+              <button
+                onClick={recomecar}
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Recomeçar
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">

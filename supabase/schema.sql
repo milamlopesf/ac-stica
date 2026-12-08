@@ -185,6 +185,20 @@ create table reembolsos_obra (
   created_at timestamptz default now()
 );
 
+-- Rascunho em andamento da ferramenta "Vistoria Acústica (WhatsApp)" (aba
+-- Planilhas de Cálculo): salvo automaticamente enquanto o usuário revisa as
+-- ocorrências, pra não perder o trabalho se fechar a tela ou precisar
+-- ajustar algo depois. Um rascunho por projeto; "fotos" guarda cada foto
+-- como data URL (base64) direto no jsonb, sem precisar de bucket.
+create table vistoria_rascunhos (
+  id uuid primary key default gen_random_uuid(),
+  projeto_id uuid references projetos(id) on delete cascade not null unique,
+  data text,
+  itens jsonb not null default '[]'::jsonb,
+  fotos jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+
 create table profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
@@ -399,6 +413,7 @@ alter table reunioes_consultores enable row level security;
 alter table reunioes_consultores_tarefas enable row level security;
 alter table pessoas_equipe enable row level security;
 alter table reembolsos_obra enable row level security;
+alter table vistoria_rascunhos enable row level security;
 alter table profiles enable row level security;
 alter table biblioteca enable row level security;
 alter table tr_materiais enable row level security;
@@ -529,6 +544,16 @@ create policy "editor insere" on reembolsos_obra for insert
 create policy "editor atualiza" on reembolsos_obra for update
   using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
 create policy "editor apaga" on reembolsos_obra for delete
+  using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
+
+-- vistoria_rascunhos
+create policy "leitura autenticada" on vistoria_rascunhos for select
+  using (exists (select 1 from profiles where id = auth.uid()));
+create policy "editor insere" on vistoria_rascunhos for insert
+  with check (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
+create policy "editor atualiza" on vistoria_rascunhos for update
+  using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
+create policy "editor apaga" on vistoria_rascunhos for delete
   using (exists (select 1 from profiles where id = auth.uid() and role = 'editor'));
 
 -- biblioteca
