@@ -37,7 +37,7 @@ export async function gerarExcelVistoria(params: {
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('AWCHECK_InspecoesDetalhado')
 
-  ws.mergeCells('A1:H1')
+  ws.mergeCells('A1:I1')
   const titulo = ws.getCell('A1')
   titulo.value = 'Relatorio De inspeção acústica'
   titulo.font = { name: 'Calibri', size: 18, bold: true, color: { argb: 'FFFFFFFF' } }
@@ -48,7 +48,7 @@ export async function gerarExcelVistoria(params: {
   ws.getRow(3).height = 3.75
   ws.getRow(4).height = 31.5
 
-  const larguras = [10.82, 9.27, 7.45, 11.0, 13.45, 23.27, 9.0, 42.36]
+  const larguras = [10.82, 9.27, 7.45, 11.0, 13.45, 15.0, 23.27, 9.0, 42.36]
   larguras.forEach((largura, i) => {
     ws.getColumn(i + 1).width = largura
   })
@@ -62,6 +62,7 @@ export async function gerarExcelVistoria(params: {
     'andar',
     'ambiente',
     'item',
+    'fornecedor',
     'descrição da ocorrência',
     'data da criação da ocorrência',
     'imagens',
@@ -69,7 +70,7 @@ export async function gerarExcelVistoria(params: {
   cabecalho.forEach((texto, i) => {
     const cell = ws.getCell(4, i + 1)
     cell.value = texto
-    cell.font = { name: 'Calibri', size: i === 7 ? 10 : 8, bold: true, color: { argb: 'FFFFFFFF' } }
+    cell.font = { name: 'Calibri', size: i === 8 ? 10 : 8, bold: true, color: { argb: 'FFFFFFFF' } }
     cell.alignment = { horizontal: i === 0 ? 'left' : undefined, vertical: 'top', wrapText: true }
     cell.border = borda
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR_TEAL } }
@@ -86,6 +87,7 @@ export async function gerarExcelVistoria(params: {
       andar,
       it.ambiente,
       it.item,
+      it.fornecedor,
       it.descricao,
       dataObj,
       null,
@@ -97,7 +99,7 @@ export async function gerarExcelVistoria(params: {
       const cell = ws.getCell(r, i + 1)
       cell.value = valor
       cell.border = borda
-      cell.alignment = { horizontal: i === 6 ? 'right' : undefined, vertical: 'top', wrapText: true }
+      cell.alignment = { horizontal: i === 7 ? 'right' : undefined, vertical: 'top', wrapText: true }
       if (i === 4) {
         cell.font = { name: 'Calibri', size: 8, bold: true, color: { argb: corTipo.texto } }
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: corTipo.fundo } }
@@ -106,7 +108,7 @@ export async function gerarExcelVistoria(params: {
         if (zebra) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COR_ZEBRA } }
       }
     })
-    ws.getCell(r, 7).numFmt = '[$-416]dd/mm/yyyy'
+    ws.getCell(r, 8).numFmt = '[$-416]dd/mm/yyyy'
 
     let y = GAP_EMU
     let altura = 0
@@ -120,7 +122,7 @@ export async function gerarExcelVistoria(params: {
       // ExcelJS aceita em runtime um objeto simples com nativeCol/nativeRow (ver
       // lib/doc/anchor.js), mas a tipagem só expõe a classe Anchor — daí o `any`.
       ws.addImage(imageId, {
-        tl: { nativeCol: 7, nativeColOff: GAP_EMU, nativeRow: r - 1, nativeRowOff: y },
+        tl: { nativeCol: 8, nativeColOff: GAP_EMU, nativeRow: r - 1, nativeRowOff: y },
         ext: { width: preparada.larguraExibicao, height: preparada.alturaExibicao },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any)
@@ -132,7 +134,7 @@ export async function gerarExcelVistoria(params: {
     r += 1
   }
 
-  ws.autoFilter = `A4:H${r - 1}`
+  ws.autoFilter = `A4:I${r - 1}`
   ws.pageSetup = {
     orientation: 'portrait',
     paperSize: 9,

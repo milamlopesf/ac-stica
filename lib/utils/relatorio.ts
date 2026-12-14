@@ -630,7 +630,7 @@ async function construirHtmlVistoria(params: ParametrosRelatorioVistoria): Promi
         return `
         <li>
           <p class="item-titulo">${escapeHtml(it.ambiente)}${it.andar ? ` <span style="color:#b0b7bf;font-weight:400;">— ${escapeHtml(it.andar)}</span>` : ''}</p>
-          <p class="meta"><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:2px 10px;border-radius:999px;border:1.5px solid #0f766e;color:#0f766e;">${escapeHtml(it.item)}</span></p>
+          <p class="meta"><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:2px 10px;border-radius:999px;border:1.5px solid #0f766e;color:#0f766e;">${escapeHtml(it.item)}</span>${it.fornecedor ? ` <span style="font-size:12px;color:#6b7280;">Fornecedor: ${escapeHtml(it.fornecedor)}</span>` : ''}</p>
           ${it.descricao ? `<p class="texto-conteudo">${paraHtmlComQuebras(it.descricao)}</p>` : ''}
           ${fotosHtml ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;">${fotosHtml}</div>` : ''}
         </li>`

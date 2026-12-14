@@ -14,6 +14,7 @@ export type ItemVistoria = {
   ambiente: string
   item: TipoItemVistoria
   descricao: string
+  fornecedor: string
   fotos: string[]
   alertas: string[]
 }
@@ -115,6 +116,7 @@ export function parseWhatsAppVistoria(
       ambiente,
       item: 'DIVISÓRIAS',
       descricao: desc,
+      fornecedor: '',
       fotos: [],
       alertas: [],
     }
@@ -186,6 +188,7 @@ export function parseWhatsAppVistoria(
       ambiente: amb,
       item: 'DIVISÓRIAS',
       descricao: '',
+      fornecedor: '',
       fotos: [foto],
       alertas: ['foto sem descrição'],
     })

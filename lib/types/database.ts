@@ -111,6 +111,12 @@ export type VistoriaRascunho = {
   updated_at: string
 }
 
+export type VistoriaFornecedor = {
+  id: string
+  nome: string
+  created_at: string
+}
+
 export type CampoHistorico = 'etapa' | 'status'
 
 export type HistoricoProjeto = {
@@ -415,6 +421,16 @@ export type Database = {
           updated_at?: string
         }
         Update: Partial<Omit<VistoriaRascunho, 'id'>>
+        Relationships: []
+      }
+      vistoria_fornecedores: {
+        Row: VistoriaFornecedor
+        Insert: {
+          id?: string
+          nome: string
+          created_at?: string
+        }
+        Update: Partial<Omit<VistoriaFornecedor, 'id'>>
         Relationships: []
       }
       anexos: {

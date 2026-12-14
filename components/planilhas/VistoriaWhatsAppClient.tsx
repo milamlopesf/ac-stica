@@ -12,6 +12,7 @@ import { gerarExcelVistoria } from '@/lib/utils/vistoriaExcel'
 import { emitirRelatorioVistoria, gerarPdfVistoriaBlob } from '@/lib/utils/relatorio'
 import { sanitizarNomeArquivo } from '@/lib/utils/storage'
 import { carregarRascunho, excluirRascunho, salvarRascunho, verificarRascunho } from '@/lib/utils/vistoriaRascunho'
+import { buscarFornecedores, registrarFornecedor } from '@/lib/utils/vistoriaFornecedores'
 import { ProjetoPickerTR } from './ProjetoPickerTR'
 
 const TIPOS: TipoItemVistoria[] = ['DIVISÓRIAS', 'DRYWALL', 'INSTALAÇÃO']
@@ -100,8 +101,23 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   const [carregandoRascunho, setCarregandoRascunho] = useState(false)
   const [statusRascunho, setStatusRascunho] = useState<'salvando' | 'salvo' | null>(null)
   const rascunhoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [fornecedores, setFornecedores] = useState<string[]>([])
 
   const projetoSelecionado = projetos.find((p) => p.id === projetoId) ?? null
+
+  useEffect(() => {
+    buscarFornecedores(supabase).then(setFornecedores)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function atualizarFornecedor(id: string, nome: string) {
+    atualizarItem(id, { fornecedor: nome })
+    const limpo = nome.trim()
+    if (limpo && !fornecedores.includes(limpo)) {
+      setFornecedores((prev) => [...prev, limpo].sort((a, b) => a.localeCompare(b)))
+      registrarFornecedor(supabase, limpo)
+    }
+  }
 
   // Ao escolher o projeto (antes de subir a conversa), checa se já existe
   // um rascunho salvo pra oferecer continuar em vez de começar do zero.
@@ -517,6 +533,12 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
             pontos de atenção vêm destacados.
           </p>
 
+          <datalist id="fornecedores-existentes">
+            {fornecedores.map((nome) => (
+              <option key={nome} value={nome} />
+            ))}
+          </datalist>
+
           <div className="flex flex-col gap-3">
             {resultado.itens.map((it, index) => (
               <div
@@ -554,6 +576,14 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
                         </option>
                       ))}
                     </select>
+                    <input
+                      key={`fornecedor-${it.id}-${it.fornecedor}`}
+                      defaultValue={it.fornecedor}
+                      onBlur={(e) => atualizarFornecedor(it.id, e.target.value)}
+                      placeholder="Fornecedor"
+                      list="fornecedores-existentes"
+                      className="w-36 rounded-md border border-gray-300 px-2 py-1 text-sm"
+                    />
                   </div>
                   <button
                     onClick={() => removerItem(it.id)}
