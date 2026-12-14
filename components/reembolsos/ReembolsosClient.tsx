@@ -44,17 +44,18 @@ export function ReembolsosClient({
   const opcoesProjeto = useMemo(() => [...projetos].sort((a, b) => a.nome.localeCompare(b.nome)), [projetos])
 
   // Total gasto do mês = tudo com "data" naquele mês, sem deslocar nada.
-  // Dentro desse total, cada pedido entra num dos 3 baldes comparando a
-  // previsão de pagamento com a data de hoje (sem previsão preenchida,
-  // usa a própria data do pedido como estimativa):
-  //  - Recebido: previsão já passou (antes de hoje)
-  //  - A receber no mês: previsão é de hoje até o fim do mês atual
-  //  - Recebido depois: previsão cai no mês seguinte (ou depois)
+  // Dentro desse total, cada pedido entra num dos 3 baldes (sem previsão
+  // preenchida, usa a própria data do pedido como estimativa):
+  //  - Recebido depois: a previsão caiu num mês diferente do mês do
+  //    lançamento (ex.: gasto em novembro, previsão em dezembro) — fica
+  //    "recebido depois" pra sempre nessa linha, mesmo que a previsão já
+  //    tenha passado.
+  //  - Dentro do MESMO mês do lançamento, compara com hoje: se a previsão
+  //    já passou, é "Recebido"; se ainda não chegou, é "A receber no mês".
   // Por isso total gasto = recebido + a receber no mês + recebido depois
   // sempre.
   const resumoMensal = useMemo(() => {
     const hoje = hojeISO()
-    const mesAtual = mesReferencia(hoje)
     const porMes = new Map<
       string,
       { totalGasto: number; recebido: number; aReceberNoMes: number; recebidoDepois: number }
@@ -64,9 +65,9 @@ export function ReembolsosClient({
       const atual = porMes.get(mes) ?? { totalGasto: 0, recebido: 0, aReceberNoMes: 0, recebidoDepois: 0 }
       atual.totalGasto += r.valor
       const previsao = r.data_previsao_pagamento ?? r.data
-      if (previsao < hoje) atual.recebido += r.valor
-      else if (mesReferencia(previsao) === mesAtual) atual.aReceberNoMes += r.valor
-      else atual.recebidoDepois += r.valor
+      if (mesReferencia(previsao) !== mes) atual.recebidoDepois += r.valor
+      else if (previsao < hoje) atual.recebido += r.valor
+      else atual.aReceberNoMes += r.valor
       porMes.set(mes, atual)
     }
     return Array.from(porMes.entries())
@@ -214,9 +215,9 @@ export function ReembolsosClient({
       {resumoMensal.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-gray-400">
-            O total gasto do mês soma pela data do pedido. A previsão de pagamento define o balde: já passou de hoje
-            vira &quot;recebido&quot;, cai ainda este mês vira &quot;a receber no mês&quot;, e cai no mês seguinte
-            vira &quot;recebido depois&quot; — sem previsão preenchida, usa a própria data do pedido.
+            O total gasto do mês soma pela data do pedido. Previsão num mês diferente do lançamento vira
+            &quot;recebido depois&quot;. Dentro do mesmo mês: já passou de hoje vira &quot;recebido&quot;, ainda não
+            chegou vira &quot;a receber no mês&quot; — sem previsão preenchida, usa a própria data do pedido.
           </p>
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
