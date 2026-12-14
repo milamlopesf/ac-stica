@@ -8,6 +8,8 @@
 
 export type TipoItemVistoria = 'DIVISÓRIAS' | 'DRYWALL' | 'INSTALAÇÃO'
 
+export type PontoPlanta = { x: number; y: number }
+
 export type ItemVistoria = {
   id: string
   andar: string
@@ -17,6 +19,7 @@ export type ItemVistoria = {
   fornecedor: string
   fotos: string[]
   alertas: string[]
+  pontoPlanta: PontoPlanta | null
 }
 
 export type ResultadoParseVistoria = {
@@ -119,6 +122,7 @@ export function parseWhatsAppVistoria(
       fornecedor: '',
       fotos: [],
       alertas: [],
+      pontoPlanta: null,
     }
     if (buffer.length && buffer[0][1] === ambiente) {
       it.fotos.push(...buffer.map((b) => b[0]))
@@ -191,6 +195,7 @@ export function parseWhatsAppVistoria(
       fornecedor: '',
       fotos: [foto],
       alertas: ['foto sem descrição'],
+      pontoPlanta: null,
     })
   }
 

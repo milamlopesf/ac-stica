@@ -5,6 +5,7 @@
 // manualmente, para o arquivo sair idêntico ao que já é gerado hoje.
 import type { ItemVistoria, TipoItemVistoria } from '@/lib/utils/vistoria'
 import { prepararFotoVistoria } from '@/lib/utils/vistoriaArquivos'
+import { gerarMiniaturaPlanta } from '@/lib/utils/vistoriaPlanta'
 
 const GAP_EMU = 38160
 const EMU_POR_PIXEL = 9525
@@ -31,8 +32,9 @@ export async function gerarExcelVistoria(params: {
   itens: ItemVistoria[]
   data: string
   fotosPorNome: Map<string, Blob>
+  plantasPorAndar?: Map<string, Blob>
 }): Promise<Blob> {
-  const { itens, data, fotosPorNome } = params
+  const { itens, data, fotosPorNome, plantasPorAndar } = params
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('AWCHECK_InspecoesDetalhado')
@@ -112,12 +114,20 @@ export async function gerarExcelVistoria(params: {
 
     let y = GAP_EMU
     let altura = 0
+    const imagensLinha: Array<{ base64: string; larguraExibicao: number; alturaExibicao: number }> = []
     for (const nomeFoto of it.fotos) {
       const blob = fotosPorNome.get(nomeFoto)
       if (!blob) continue
       const preparada = await prepararFotoVistoria(blob)
-      if (!preparada) continue
+      if (preparada) imagensLinha.push(preparada)
+    }
+    const blobPlanta = it.pontoPlanta ? plantasPorAndar?.get(it.andar) : undefined
+    if (blobPlanta && it.pontoPlanta) {
+      const preparadaPlanta = await gerarMiniaturaPlanta(blobPlanta, it.pontoPlanta)
+      if (preparadaPlanta) imagensLinha.push(preparadaPlanta)
+    }
 
+    for (const preparada of imagensLinha) {
       const imageId = wb.addImage({ base64: preparada.base64, extension: 'jpeg' })
       // ExcelJS aceita em runtime um objeto simples com nativeCol/nativeRow (ver
       // lib/doc/anchor.js), mas a tipagem só expõe a classe Anchor — daí o `any`.

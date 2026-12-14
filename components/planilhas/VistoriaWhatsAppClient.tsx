@@ -5,7 +5,7 @@ import Link from 'next/link'
 import clsx from 'clsx'
 import { createClient } from '@/lib/supabase/client'
 import type { Projeto } from '@/lib/types/database'
-import type { ItemVistoria, TipoItemVistoria } from '@/lib/utils/vistoria'
+import type { ItemVistoria, PontoPlanta, TipoItemVistoria } from '@/lib/utils/vistoria'
 import { ordenarItensVistoria, parseWhatsAppVistoria } from '@/lib/utils/vistoria'
 import { extrairArquivosVistoria } from '@/lib/utils/vistoriaArquivos'
 import { gerarExcelVistoria } from '@/lib/utils/vistoriaExcel'
@@ -14,11 +14,13 @@ import { sanitizarNomeArquivo } from '@/lib/utils/storage'
 import { carregarRascunho, excluirRascunho, salvarRascunho, verificarRascunho } from '@/lib/utils/vistoriaRascunho'
 import { buscarFornecedores, registrarFornecedor } from '@/lib/utils/vistoriaFornecedores'
 import { ProjetoPickerTR } from './ProjetoPickerTR'
+import { EditorFotoVistoria } from './EditorFotoVistoria'
+import { EditorPlantaVistoria } from './EditorPlantaVistoria'
 
 const TIPOS: TipoItemVistoria[] = ['DIVISÓRIAS', 'DRYWALL', 'INSTALAÇÃO']
 const BUCKET_ANEXOS = 'anexos-projetos'
 
-type Resultado = { itens: ItemVistoria[]; data: string; fotos: Map<string, Blob> }
+type Resultado = { itens: ItemVistoria[]; data: string; fotos: Map<string, Blob>; plantas: Map<string, Blob> }
 
 function nomeArquivoVistoria(nomeProjeto: string, data: string, ext: string) {
   const dataArquivo = /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(data)
@@ -38,7 +40,7 @@ function baixarArquivo(blob: Blob, nomeArquivo: string) {
   URL.revokeObjectURL(url)
 }
 
-function FotoMiniatura({ blob, onRemover }: { blob: Blob; onRemover: () => void }) {
+function FotoMiniatura({ blob, onRemover, onEditar }: { blob: Blob; onRemover: () => void; onEditar: () => void }) {
   const [url, setUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -48,8 +50,17 @@ function FotoMiniatura({ blob, onRemover }: { blob: Blob; onRemover: () => void 
   }, [blob])
 
   return (
-    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-gray-200 bg-gray-100">
+    <div className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-gray-200 bg-gray-100">
       {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+      <button
+        type="button"
+        onClick={onEditar}
+        className="absolute bottom-0 left-0 flex h-5 w-5 items-center justify-center rounded-tr-md bg-black/70 text-xs text-white hover:bg-teal-600"
+        aria-label="Editar foto"
+        title="Editar foto (retângulo/seta)"
+      >
+        ✏️
+      </button>
       <button
         type="button"
         onClick={onRemover}
@@ -85,6 +96,56 @@ function FotoAdicionar({ onSelecionar }: { onSelecionar: (arquivos: File[]) => v
   )
 }
 
+function PlantaAndarUpload({
+  andar,
+  blob,
+  onSelecionar,
+}: {
+  andar: string
+  blob: Blob | undefined
+  onSelecionar: (arquivo: File) => void
+}) {
+  const [url, setUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!blob) {
+      setUrl(null)
+      return
+    }
+    const objectUrl = URL.createObjectURL(blob)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [blob])
+
+  return (
+    <div className="flex items-center gap-2 rounded-md border border-gray-200 p-2">
+      {url ? (
+        <img src={url} alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
+      ) : (
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-2 border-dashed border-gray-300 text-gray-300">
+          🗺️
+        </div>
+      )}
+      <div className="flex flex-col gap-0.5">
+        <span className="text-xs font-semibold text-gray-700">{andar || 'Sem andar'}</span>
+        <label className="cursor-pointer text-xs text-teal-700 hover:underline">
+          {blob ? 'Trocar planta' : 'Enviar planta'}
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const arquivo = e.target.files?.[0]
+              e.target.value = ''
+              if (arquivo) onSelecionar(arquivo)
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
+}
+
 export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais: Projeto[] }) {
   const supabase = createClient()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -102,6 +163,8 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   const [statusRascunho, setStatusRascunho] = useState<'salvando' | 'salvo' | null>(null)
   const rascunhoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [fornecedores, setFornecedores] = useState<string[]>([])
+  const [editandoFoto, setEditandoFoto] = useState<{ itemId: string; nomeFoto: string } | null>(null)
+  const [editandoPlantaItemId, setEditandoPlantaItemId] = useState<string | null>(null)
 
   const projetoSelecionado = projetos.find((p) => p.id === projetoId) ?? null
 
@@ -162,7 +225,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
       setRascunhoDisponivel(null)
       return
     }
-    setResultado({ itens: rascunho.itens, data: rascunho.data, fotos: rascunho.fotos })
+    setResultado({ itens: rascunho.itens, data: rascunho.data, fotos: rascunho.fotos, plantas: rascunho.plantas })
     setRascunhoDisponivel(null)
     setSalvo(false)
   }
@@ -186,7 +249,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
           'Não encontrei nenhuma ocorrência nessa conversa. Confira se o arquivo é o export correto do WhatsApp (zip com o .txt da conversa e as fotos).'
         )
       } else {
-        setResultado({ itens: parse.itens, data: parse.data, fotos })
+        setResultado({ itens: parse.itens, data: parse.data, fotos, plantas: new Map() })
         setSalvo(false)
       }
     } catch (err) {
@@ -246,6 +309,34 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
     setSalvo(false)
   }
 
+  function salvarFotoEditada(itemId: string, nomeFoto: string, novoBlob: Blob) {
+    setResultado((prev) => {
+      if (!prev) return prev
+      const novasFotos = new Map(prev.fotos)
+      novasFotos.set(nomeFoto, novoBlob)
+      return { ...prev, fotos: novasFotos }
+    })
+    setSalvo(false)
+  }
+
+  function enviarPlanta(andar: string, arquivo: File) {
+    setResultado((prev) => {
+      if (!prev) return prev
+      const novasPlantas = new Map(prev.plantas)
+      novasPlantas.set(andar, arquivo)
+      return { ...prev, plantas: novasPlantas }
+    })
+    setSalvo(false)
+  }
+
+  function salvarPontoPlanta(itemId: string, ponto: PontoPlanta) {
+    atualizarItem(itemId, { pontoPlanta: ponto })
+  }
+
+  function removerPontoPlanta(itemId: string) {
+    atualizarItem(itemId, { pontoPlanta: null })
+  }
+
   function removerItem(id: string) {
     setResultado((prev) => prev && { ...prev, itens: prev.itens.filter((it) => it.id !== id) })
     setSalvo(false)
@@ -281,6 +372,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
       itens: resultado.itens,
       data: resultado.data,
       fotosPorNome: resultado.fotos,
+      plantasPorAndar: resultado.plantas,
     })
     setGerandoExcel(false)
     baixarArquivo(blob, nomeArquivoVistoria(projetoSelecionado?.nome ?? 'vistoria', resultado.data, 'xlsx'))
@@ -293,6 +385,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
       data: resultado.data,
       itens: resultado.itens,
       fotosPorNome: resultado.fotos,
+      plantasPorAndar: resultado.plantas,
       logoClienteStorage: projetoSelecionado?.logo_cliente_storage ?? null,
     })
   }
@@ -322,6 +415,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
         itens: resultado.itens,
         data: resultado.data,
         fotosPorNome: resultado.fotos,
+        plantasPorAndar: resultado.plantas,
       })
       await enviarAnexo(nomeArquivoVistoria(projetoSelecionado?.nome ?? 'vistoria', resultado.data, 'xlsx'), blobExcel)
 
@@ -330,6 +424,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
         data: resultado.data,
         itens: resultado.itens,
         fotosPorNome: resultado.fotos,
+        plantasPorAndar: resultado.plantas,
         logoClienteStorage: projetoSelecionado?.logo_cliente_storage ?? null,
       })
       await enviarAnexo(nomeArquivoVistoria(projetoSelecionado?.nome ?? 'vistoria', resultado.data, 'pdf'), blobPdf)
@@ -345,6 +440,12 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   }
 
   const totalAlertas = resultado?.itens.reduce((soma, it) => soma + it.alertas.length, 0) ?? 0
+  const andaresDistintos = Array.from(new Set((resultado?.itens ?? []).map((it) => it.andar).filter(Boolean))).sort(
+    (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })
+  )
+  const itemEditandoPlanta = resultado?.itens.find((it) => it.id === editandoPlantaItemId) ?? null
+  const blobFotoEditando = editandoFoto ? (resultado?.fotos.get(editandoFoto.nomeFoto) ?? null) : null
+  const blobPlantaEditando = itemEditandoPlanta ? (resultado?.plantas.get(itemEditandoPlanta.andar) ?? null) : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -528,6 +629,24 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
             </button>
           </div>
 
+          {andaresDistintos.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+              <p className="text-xs text-gray-500">
+                Planta por andar — envie uma vez e marque, em cada pendência, o local exato na planta
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {andaresDistintos.map((andar) => (
+                  <PlantaAndarUpload
+                    key={andar}
+                    andar={andar}
+                    blob={resultado.plantas.get(andar)}
+                    onSelecionar={(arquivo) => enviarPlanta(andar, arquivo)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           <p className="text-sm text-gray-500">
             Confira cada ocorrência abaixo — ambiente, tipo, descrição e fotos — antes de gerar o arquivo. Itens com
             pontos de atenção vêm destacados.
@@ -615,13 +734,35 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
                   className="mt-3 w-full resize-none rounded-md border border-gray-300 px-3 py-1.5 text-sm"
                 />
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   {it.fotos.map((nomeFoto) => {
                     const blob = resultado.fotos.get(nomeFoto)
                     if (!blob) return null
-                    return <FotoMiniatura key={nomeFoto} blob={blob} onRemover={() => removerFoto(it.id, nomeFoto)} />
+                    return (
+                      <FotoMiniatura
+                        key={nomeFoto}
+                        blob={blob}
+                        onRemover={() => removerFoto(it.id, nomeFoto)}
+                        onEditar={() => setEditandoFoto({ itemId: it.id, nomeFoto })}
+                      />
+                    )
                   })}
                   <FotoAdicionar onSelecionar={(arquivos) => adicionarFotos(it.id, arquivos)} />
+
+                  {resultado.plantas.has(it.andar) && (
+                    <button
+                      type="button"
+                      onClick={() => setEditandoPlantaItemId(it.id)}
+                      className={clsx(
+                        'ml-2 rounded-md border px-3 py-1.5 text-sm font-medium',
+                        it.pontoPlanta
+                          ? 'border-teal-300 bg-teal-50 text-teal-700 hover:bg-teal-100'
+                          : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                      )}
+                    >
+                      📍 {it.pontoPlanta ? 'Local marcado' : 'Marcar local na planta'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -656,6 +797,27 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
             </button>
           </div>
         </div>
+      )}
+
+      {editandoFoto && blobFotoEditando && (
+        <EditorFotoVistoria
+          blob={blobFotoEditando}
+          onSalvar={(novoBlob) => {
+            salvarFotoEditada(editandoFoto.itemId, editandoFoto.nomeFoto, novoBlob)
+            setEditandoFoto(null)
+          }}
+          onFechar={() => setEditandoFoto(null)}
+        />
+      )}
+
+      {itemEditandoPlanta && blobPlantaEditando && (
+        <EditorPlantaVistoria
+          blob={blobPlantaEditando}
+          pontoInicial={itemEditandoPlanta.pontoPlanta}
+          onSalvar={(ponto) => salvarPontoPlanta(itemEditandoPlanta.id, ponto)}
+          onRemover={() => removerPontoPlanta(itemEditandoPlanta.id)}
+          onFechar={() => setEditandoPlantaItemId(null)}
+        />
       )}
     </div>
   )

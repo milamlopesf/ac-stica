@@ -196,6 +196,7 @@ create table vistoria_rascunhos (
   data text,
   itens jsonb not null default '[]'::jsonb,
   fotos jsonb not null default '{}'::jsonb,
+  plantas jsonb not null default '{}'::jsonb,
   updated_at timestamptz default now()
 );
 

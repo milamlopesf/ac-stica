@@ -108,6 +108,7 @@ export type VistoriaRascunho = {
   data: string | null
   itens: ItemVistoria[]
   fotos: Record<string, string>
+  plantas: Record<string, string>
   updated_at: string
 }
 
@@ -418,6 +419,7 @@ export type Database = {
           data?: string | null
           itens?: ItemVistoria[]
           fotos?: Record<string, string>
+          plantas?: Record<string, string>
           updated_at?: string
         }
         Update: Partial<Omit<VistoriaRascunho, 'id'>>

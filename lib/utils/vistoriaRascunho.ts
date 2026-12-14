@@ -12,6 +12,7 @@ export type RascunhoCarregado = {
   data: string
   itens: ItemVistoria[]
   fotos: Map<string, Blob>
+  plantas: Map<string, Blob>
   atualizadoEm: string
 }
 
@@ -60,10 +61,20 @@ export async function carregarRascunho(supabase: Supabase, projetoId: string): P
     }
   }
 
+  const plantas = new Map<string, Blob>()
+  for (const [andar, dataUrl] of Object.entries(data.plantas ?? {})) {
+    try {
+      plantas.set(andar, await dataUrlParaBlob(dataUrl))
+    } catch {
+      // planta corrompida/ilegível — ignora e segue com as demais
+    }
+  }
+
   return {
     data: data.data ?? '',
     itens: data.itens ?? [],
     fotos,
+    plantas,
     atualizadoEm: data.updated_at,
   }
 }
@@ -71,11 +82,16 @@ export async function carregarRascunho(supabase: Supabase, projetoId: string): P
 export async function salvarRascunho(
   supabase: Supabase,
   projetoId: string,
-  params: { data: string; itens: ItemVistoria[]; fotos: Map<string, Blob> }
+  params: { data: string; itens: ItemVistoria[]; fotos: Map<string, Blob>; plantas: Map<string, Blob> }
 ): Promise<void> {
   const fotosBase64: Record<string, string> = {}
   for (const [nome, blob] of params.fotos) {
     fotosBase64[nome] = await blobParaDataUrl(blob)
+  }
+
+  const plantasBase64: Record<string, string> = {}
+  for (const [andar, blob] of params.plantas) {
+    plantasBase64[andar] = await blobParaDataUrl(blob)
   }
 
   await supabase.from('vistoria_rascunhos').upsert(
@@ -84,6 +100,7 @@ export async function salvarRascunho(
       data: params.data,
       itens: params.itens,
       fotos: fotosBase64,
+      plantas: plantasBase64,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'projeto_id' }

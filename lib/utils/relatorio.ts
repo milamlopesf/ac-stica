@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/client'
 import type { Projeto, ReuniaoConsultores, TarefaReuniaoConsultores } from '@/lib/types/database'
 import type { ItemVistoria } from '@/lib/utils/vistoria'
 import { prepararFotoVistoria } from '@/lib/utils/vistoriaArquivos'
+import { gerarMiniaturaPlanta } from '@/lib/utils/vistoriaPlanta'
 import { CORES_ETAPA, CORES_STATUS, CORES_STATUS_ATIVIDADE, CORES_NOTA_AVALIACAO } from '@/lib/utils/cores'
 import { formatarData, hojeISO } from '@/lib/utils/data'
 import { estaAtrasado } from '@/lib/utils/projetos'
@@ -604,11 +605,12 @@ type ParametrosRelatorioVistoria = {
   data: string
   itens: ItemVistoria[]
   fotosPorNome: Map<string, Blob>
+  plantasPorAndar?: Map<string, Blob>
   logoClienteStorage?: string | null
 }
 
 async function construirHtmlVistoria(params: ParametrosRelatorioVistoria): Promise<string> {
-  const { nomeProjeto, data, itens, fotosPorNome, logoClienteStorage = null } = params
+  const { nomeProjeto, data, itens, fotosPorNome, plantasPorAndar, logoClienteStorage = null } = params
   const supabase = createClient()
   const logoClienteUrl = await urlLogoCliente(supabase, logoClienteStorage)
 
@@ -627,12 +629,21 @@ async function construirHtmlVistoria(params: ParametrosRelatorioVistoria): Promi
           )
         ).join('')
 
+        let plantaHtml = ''
+        const blobPlanta = it.pontoPlanta ? plantasPorAndar?.get(it.andar) : undefined
+        if (blobPlanta && it.pontoPlanta) {
+          const preparada = await gerarMiniaturaPlanta(blobPlanta, it.pontoPlanta)
+          if (preparada) {
+            plantaHtml = `<img src="data:image/jpeg;base64,${preparada.base64}" width="190" height="190" style="width:190px;height:190px;object-fit:contain;background:#f3f4f6;border-radius:6px;margin:0 8px 8px 0;display:block;" title="Local da pendência na planta" />`
+          }
+        }
+
         return `
         <li>
           <p class="item-titulo">${escapeHtml(it.ambiente)}${it.andar ? ` <span style="color:#b0b7bf;font-weight:400;">— ${escapeHtml(it.andar)}</span>` : ''}</p>
           <p class="meta"><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;padding:2px 10px;border-radius:999px;border:1.5px solid #0f766e;color:#0f766e;">${escapeHtml(it.item)}</span>${it.fornecedor ? ` <span style="font-size:12px;color:#6b7280;">Fornecedor: ${escapeHtml(it.fornecedor)}</span>` : ''}</p>
           ${it.descricao ? `<p class="texto-conteudo">${paraHtmlComQuebras(it.descricao)}</p>` : ''}
-          ${fotosHtml ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;">${fotosHtml}</div>` : ''}
+          ${fotosHtml || plantaHtml ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;">${fotosHtml}${plantaHtml}</div>` : ''}
         </li>`
       })
     )
