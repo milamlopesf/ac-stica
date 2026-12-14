@@ -8,7 +8,7 @@ import { CORES_STATUS_REEMBOLSO, STATUS_REEMBOLSO } from '@/lib/utils/cores'
 import { BadgeSelecionavel } from '@/components/ui/BadgeSelecionavel'
 import { ComprovantePdfSlot } from './ComprovantePdfSlot'
 import { formatarData, hojeISO } from '@/lib/utils/data'
-import { formatarMoeda, formatarMesReferencia, mesReferencia, diaDoMes } from '@/lib/utils/moeda'
+import { formatarMoeda, formatarMesReferencia, mesReferencia } from '@/lib/utils/moeda'
 
 type ProjetoOpcao = { id: string; nome: string }
 
@@ -44,22 +44,29 @@ export function ReembolsosClient({
   const opcoesProjeto = useMemo(() => [...projetos].sort((a, b) => a.nome.localeCompare(b.nome)), [projetos])
 
   // Total gasto do mês = tudo com "data" naquele mês, sem deslocar nada.
-  // Dentro desse total, "recebido depois" é quem tem previsão de pagamento
-  // pra um mês diferente do mês do lançamento — e "recebido no mesmo mês" é
-  // o resto. Sem previsão preenchida ainda, usa o corte do dia 15 como
-  // estimativa. Por isso total gasto = recebido no mesmo mês + recebido
-  // depois sempre.
+  // Dentro desse total, cada pedido entra num dos 3 baldes comparando a
+  // previsão de pagamento com a data de hoje (sem previsão preenchida,
+  // usa a própria data do pedido como estimativa):
+  //  - Recebido: previsão já passou (antes de hoje)
+  //  - A receber no mês: previsão é de hoje até o fim do mês atual
+  //  - Recebido depois: previsão cai no mês seguinte (ou depois)
+  // Por isso total gasto = recebido + a receber no mês + recebido depois
+  // sempre.
   const resumoMensal = useMemo(() => {
-    const porMes = new Map<string, { totalGasto: number; recebidoMesmoMes: number; recebidoDepois: number }>()
+    const hoje = hojeISO()
+    const mesAtual = mesReferencia(hoje)
+    const porMes = new Map<
+      string,
+      { totalGasto: number; recebido: number; aReceberNoMes: number; recebidoDepois: number }
+    >()
     for (const r of itens) {
       const mes = mesReferencia(r.data)
-      const atual = porMes.get(mes) ?? { totalGasto: 0, recebidoMesmoMes: 0, recebidoDepois: 0 }
+      const atual = porMes.get(mes) ?? { totalGasto: 0, recebido: 0, aReceberNoMes: 0, recebidoDepois: 0 }
       atual.totalGasto += r.valor
-      const recebeDepois = r.data_previsao_pagamento
-        ? mesReferencia(r.data_previsao_pagamento) !== mes
-        : diaDoMes(r.data) > 15
-      if (recebeDepois) atual.recebidoDepois += r.valor
-      else atual.recebidoMesmoMes += r.valor
+      const previsao = r.data_previsao_pagamento ?? r.data
+      if (previsao < hoje) atual.recebido += r.valor
+      else if (mesReferencia(previsao) === mesAtual) atual.aReceberNoMes += r.valor
+      else atual.recebidoDepois += r.valor
       porMes.set(mes, atual)
     }
     return Array.from(porMes.entries())
@@ -207,8 +214,9 @@ export function ReembolsosClient({
       {resumoMensal.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-gray-400">
-            O total gasto do mês soma pela data do pedido. Se a previsão de pagamento cair num mês diferente, entra
-            em &quot;recebido depois&quot; — sem previsão preenchida, usa o dia 15 como estimativa.
+            O total gasto do mês soma pela data do pedido. A previsão de pagamento define o balde: já passou de hoje
+            vira &quot;recebido&quot;, cai ainda este mês vira &quot;a receber no mês&quot;, e cai no mês seguinte
+            vira &quot;recebido depois&quot; — sem previsão preenchida, usa a própria data do pedido.
           </p>
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
@@ -216,7 +224,8 @@ export function ReembolsosClient({
                 <tr className="border-b border-gray-100 text-left text-[11px] font-medium uppercase tracking-wide text-gray-400">
                   <th className="px-4 py-2.5">Mês</th>
                   <th className="px-4 py-2.5">Total gasto</th>
-                  <th className="px-4 py-2.5">Recebido no mesmo mês</th>
+                  <th className="px-4 py-2.5">Recebido</th>
+                  <th className="px-4 py-2.5">A receber no mês</th>
                   <th className="px-4 py-2.5">Recebido depois</th>
                 </tr>
               </thead>
@@ -225,7 +234,8 @@ export function ReembolsosClient({
                   <tr key={r.mes} className="border-b border-gray-50 last:border-0">
                     <td className="px-4 py-2 font-medium text-gray-900">{formatarMesReferencia(r.mes)}</td>
                     <td className="px-4 py-2 text-gray-700">{formatarMoeda(r.totalGasto)}</td>
-                    <td className="px-4 py-2 text-green-700">{formatarMoeda(r.recebidoMesmoMes)}</td>
+                    <td className="px-4 py-2 text-green-700">{formatarMoeda(r.recebido)}</td>
+                    <td className="px-4 py-2 text-blue-700">{formatarMoeda(r.aReceberNoMes)}</td>
                     <td className="px-4 py-2 text-amber-700">{formatarMoeda(r.recebidoDepois)}</td>
                   </tr>
                 ))}
