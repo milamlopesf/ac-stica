@@ -44,9 +44,10 @@ export function ReembolsosClient({
   const opcoesProjeto = useMemo(() => [...projetos].sort((a, b) => a.nome.localeCompare(b.nome)), [projetos])
 
   // Total gasto do mês = tudo com "data" naquele mês, sem deslocar nada.
-  // Dentro desse total, o que foi lançado até o dia 15 conta como "recebido
-  // no mesmo mês" e o que foi lançado depois do dia 15 conta como "recebido
-  // depois" — por isso total gasto = recebido no mesmo mês + recebido
+  // Dentro desse total, "recebido depois" é quem tem previsão de pagamento
+  // pra um mês diferente do mês do lançamento — e "recebido no mesmo mês" é
+  // o resto. Sem previsão preenchida ainda, usa o corte do dia 15 como
+  // estimativa. Por isso total gasto = recebido no mesmo mês + recebido
   // depois sempre.
   const resumoMensal = useMemo(() => {
     const porMes = new Map<string, { totalGasto: number; recebidoMesmoMes: number; recebidoDepois: number }>()
@@ -54,8 +55,11 @@ export function ReembolsosClient({
       const mes = mesReferencia(r.data)
       const atual = porMes.get(mes) ?? { totalGasto: 0, recebidoMesmoMes: 0, recebidoDepois: 0 }
       atual.totalGasto += r.valor
-      if (diaDoMes(r.data) <= 15) atual.recebidoMesmoMes += r.valor
-      else atual.recebidoDepois += r.valor
+      const recebeDepois = r.data_previsao_pagamento
+        ? mesReferencia(r.data_previsao_pagamento) !== mes
+        : diaDoMes(r.data) > 15
+      if (recebeDepois) atual.recebidoDepois += r.valor
+      else atual.recebidoMesmoMes += r.valor
       porMes.set(mes, atual)
     }
     return Array.from(porMes.entries())
@@ -203,8 +207,8 @@ export function ReembolsosClient({
       {resumoMensal.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-gray-400">
-            O total gasto do mês soma pela data do pedido. Dentro desse total, até o dia 15 conta em
-            &quot;recebido no mesmo mês&quot; e depois do dia 15 conta em &quot;recebido depois&quot;.
+            O total gasto do mês soma pela data do pedido. Se a previsão de pagamento cair num mês diferente, entra
+            em &quot;recebido depois&quot; — sem previsão preenchida, usa o dia 15 como estimativa.
           </p>
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
