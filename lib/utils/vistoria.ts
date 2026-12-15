@@ -94,7 +94,14 @@ function nomeSalaIrma(ambienteAtual: string, numero: string): string {
 }
 
 function expandirPendenciasMultiSala(itens: ItemVistoria[]): ItemVistoria[] {
-  const todosAmbientes = Array.from(new Set(itens.map((it) => it.ambiente).filter(Boolean)))
+  // Cada sala já identificada na vistoria, com o andar onde ela de fato
+  // fica — "todas as salas" cobre o prédio inteiro, não só o andar de
+  // quem escreveu a pendência.
+  const todosLocais = Array.from(
+    new Map(
+      itens.filter((it) => it.ambiente).map((it) => [`${it.andar}|${it.ambiente}`, { andar: it.andar, ambiente: it.ambiente }])
+    ).values()
+  )
   const resultado: ItemVistoria[] = []
 
   for (const it of itens) {
@@ -113,9 +120,16 @@ function expandirPendenciasMultiSala(itens: ItemVistoria[]): ItemVistoria[] {
       continue
     }
 
-    if (RX_TODAS_SALAS.test(it.descricao) && todosAmbientes.length > 1) {
-      for (const ambienteAlvo of todosAmbientes) {
-        resultado.push({ ...it, id: gerarId(), ambiente: ambienteAlvo, fotos: [...it.fotos], alertas: [...it.alertas] })
+    if (RX_TODAS_SALAS.test(it.descricao) && todosLocais.length > 1) {
+      for (const local of todosLocais) {
+        resultado.push({
+          ...it,
+          id: gerarId(),
+          andar: local.andar,
+          ambiente: local.ambiente,
+          fotos: [...it.fotos],
+          alertas: [...it.alertas],
+        })
       }
       continue
     }
