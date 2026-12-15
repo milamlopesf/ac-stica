@@ -14,6 +14,7 @@ import { sanitizarNomeArquivo } from '@/lib/utils/storage'
 import { carregarRascunho, excluirRascunho, salvarRascunho, verificarRascunho } from '@/lib/utils/vistoriaRascunho'
 import { renderizarPrimeiraPaginaPdf } from '@/lib/utils/vistoriaPdfPlanta'
 import { buscarFornecedores, registrarFornecedor } from '@/lib/utils/vistoriaFornecedores'
+import { corrigirDescricoesVistoria } from '@/lib/utils/corretorPortugues'
 import { ProjetoPickerTR } from './ProjetoPickerTR'
 import { EditorFotoVistoria } from './EditorFotoVistoria'
 import { EditorPlantaVistoria } from './EditorPlantaVistoria'
@@ -260,7 +261,9 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
           'Não encontrei nenhuma ocorrência nessa conversa. Confira se o arquivo é o export correto do WhatsApp (zip com o .txt da conversa e as fotos).'
         )
       } else {
-        setResultado({ itens: parse.itens, data: parse.data, fotos, plantas: new Map() })
+        const descricoesCorrigidas = corrigirDescricoesVistoria(parse.itens.map((it) => it.descricao))
+        const itensCorrigidos = parse.itens.map((it, i) => ({ ...it, descricao: descricoesCorrigidas[i] ?? it.descricao }))
+        setResultado({ itens: itensCorrigidos, data: parse.data, fotos, plantas: new Map() })
         setSalvo(false)
       }
     } catch (err) {
@@ -562,7 +565,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
                 >
                   <span className={clsx('text-2xl', !projetoId && 'opacity-40')}>📎</span>
                   {processando ? (
-                    <span className="text-sm font-medium text-gray-600">Lendo a conversa...</span>
+                    <span className="text-sm font-medium text-gray-600">Lendo a conversa e corrigindo os textos...</span>
                   ) : (
                     <>
                       <span className={clsx('text-sm font-medium', projetoId ? 'text-teal-800' : 'text-gray-400')}>
