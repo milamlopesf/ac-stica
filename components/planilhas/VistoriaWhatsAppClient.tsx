@@ -12,6 +12,7 @@ import { gerarExcelVistoria } from '@/lib/utils/vistoriaExcel'
 import { emitirRelatorioVistoria, gerarPdfVistoriaBlob } from '@/lib/utils/relatorio'
 import { sanitizarNomeArquivo } from '@/lib/utils/storage'
 import { carregarRascunho, excluirRascunho, salvarRascunho, verificarRascunho } from '@/lib/utils/vistoriaRascunho'
+import { renderizarPrimeiraPaginaPdf } from '@/lib/utils/vistoriaPdfPlanta'
 import { buscarFornecedores, registrarFornecedor } from '@/lib/utils/vistoriaFornecedores'
 import { ProjetoPickerTR } from './ProjetoPickerTR'
 import { EditorFotoVistoria } from './EditorFotoVistoria'
@@ -99,10 +100,12 @@ function FotoAdicionar({ onSelecionar }: { onSelecionar: (arquivos: File[]) => v
 function PlantaAndarUpload({
   andar,
   blob,
+  convertendo,
   onSelecionar,
 }: {
   andar: string
   blob: Blob | undefined
+  convertendo: boolean
   onSelecionar: (arquivo: File) => void
 }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -128,19 +131,23 @@ function PlantaAndarUpload({
       )}
       <div className="flex flex-col gap-0.5">
         <span className="text-xs font-semibold text-gray-700">{andar || 'Sem andar'}</span>
-        <label className="cursor-pointer text-xs text-teal-700 hover:underline">
-          {blob ? 'Trocar planta' : 'Enviar planta'}
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const arquivo = e.target.files?.[0]
-              e.target.value = ''
-              if (arquivo) onSelecionar(arquivo)
-            }}
-          />
-        </label>
+        {convertendo ? (
+          <span className="text-xs text-gray-400">Processando PDF...</span>
+        ) : (
+          <label className="cursor-pointer text-xs text-teal-700 hover:underline">
+            {blob ? 'Trocar planta' : 'Enviar planta'}
+            <input
+              type="file"
+              accept="image/*,application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => {
+                const arquivo = e.target.files?.[0]
+                e.target.value = ''
+                if (arquivo) onSelecionar(arquivo)
+              }}
+            />
+          </label>
+        )}
       </div>
     </div>
   )
@@ -165,6 +172,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   const [fornecedores, setFornecedores] = useState<string[]>([])
   const [editandoFoto, setEditandoFoto] = useState<{ itemId: string; nomeFoto: string } | null>(null)
   const [editandoPlantaItemId, setEditandoPlantaItemId] = useState<string | null>(null)
+  const [convertendoPlanta, setConvertendoPlanta] = useState<string | null>(null)
 
   const projetoSelecionado = projetos.find((p) => p.id === projetoId) ?? null
 
@@ -319,11 +327,23 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
     setSalvo(false)
   }
 
-  function enviarPlanta(andar: string, arquivo: File) {
+  async function enviarPlanta(andar: string, arquivo: File) {
+    let plantaBlob: Blob = arquivo
+    if (arquivo.type === 'application/pdf' || arquivo.name.toLowerCase().endsWith('.pdf')) {
+      setConvertendoPlanta(andar)
+      const convertida = await renderizarPrimeiraPaginaPdf(arquivo)
+      setConvertendoPlanta(null)
+      if (!convertida) {
+        setErro(`Não consegui ler o PDF da planta do ${andar || 'andar'}. Tente enviar como imagem (jpg/png).`)
+        return
+      }
+      plantaBlob = convertida
+    }
+
     setResultado((prev) => {
       if (!prev) return prev
       const novasPlantas = new Map(prev.plantas)
-      novasPlantas.set(andar, arquivo)
+      novasPlantas.set(andar, plantaBlob)
       return { ...prev, plantas: novasPlantas }
     })
     setSalvo(false)
@@ -640,6 +660,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
                     key={andar}
                     andar={andar}
                     blob={resultado.plantas.get(andar)}
+                    convertendo={convertendoPlanta === andar}
                     onSelecionar={(arquivo) => enviarPlanta(andar, arquivo)}
                   />
                 ))}
