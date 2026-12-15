@@ -77,6 +77,55 @@ const RX_ANDAR = /^(\d+)\s*[ºo°⁰]?\s*(?:andar|pav)/i
 const RX_AMB = /^(sala|ambiente|copa|recep|banheiro|wc|auditório|auditorio|hall|corredor)\b/i
 const IGNORAR = new Set(['mensagem apagada', '<mídia oculta>', 'this message was deleted', 'mensagem editada'])
 
+// "Melhorar a vedação do septo entre sala 100 e 101" — a pendência vale pras
+// duas salas, então vira uma ocorrência pra cada uma (mesma foto/descrição).
+const RX_ENTRE_SALAS = /\bentre\s+(?:as\s+)?salas?\s+([\wºª]+)\s*(?:,|e|&)\s*(?:a\s+)?(?:salas?\s+)?([\wºª]+)/i
+
+// "Ajuste de climatização em todas as salas" — vira uma ocorrência por sala
+// já identificada na vistoria.
+const RX_TODAS_SALAS = /\btodas\s+as\s+salas\b|\btodos\s+os\s+ambientes\b/i
+
+// Usa o mesmo "prefixo" do ambiente atual (ex: "Sala " de "Sala 100") pra
+// montar o nome da sala irmã mencionada em "entre sala X e Y".
+function nomeSalaIrma(ambienteAtual: string, numero: string): string {
+  const m = /^(.*?)([\wºª]+)$/.exec(ambienteAtual.trim())
+  if (m && /\d/.test(m[2])) return `${m[1]}${numero}`
+  return `Sala ${numero}`
+}
+
+function expandirPendenciasMultiSala(itens: ItemVistoria[]): ItemVistoria[] {
+  const todosAmbientes = Array.from(new Set(itens.map((it) => it.ambiente).filter(Boolean)))
+  const resultado: ItemVistoria[] = []
+
+  for (const it of itens) {
+    const matchEntre = RX_ENTRE_SALAS.exec(it.descricao)
+    if (matchEntre) {
+      const [, salaA, salaB] = matchEntre
+      for (const numero of [salaA, salaB]) {
+        resultado.push({
+          ...it,
+          id: gerarId(),
+          ambiente: nomeSalaIrma(it.ambiente, numero),
+          fotos: [...it.fotos],
+          alertas: [...it.alertas],
+        })
+      }
+      continue
+    }
+
+    if (RX_TODAS_SALAS.test(it.descricao) && todosAmbientes.length > 1) {
+      for (const ambienteAlvo of todosAmbientes) {
+        resultado.push({ ...it, id: gerarId(), ambiente: ambienteAlvo, fotos: [...it.fotos], alertas: [...it.alertas] })
+      }
+      continue
+    }
+
+    resultado.push(it)
+  }
+
+  return resultado
+}
+
 type MsgBruta = { data: string; hora: string; autor: string; linhas: string[] }
 
 export function parseWhatsAppVistoria(
@@ -199,7 +248,9 @@ export function parseWhatsAppVistoria(
     })
   }
 
-  for (const it of itens) {
+  const itensExpandidos = expandirPendenciasMultiSala(itens)
+
+  for (const it of itensExpandidos) {
     if (!it.fotos.length) it.alertas.push('item sem foto')
     const faltando = it.fotos.filter((f) => !nomesArquivosDisponiveis.has(f))
     if (faltando.length) it.alertas.push(`arquivo(s) não encontrados no envio: ${faltando.join(', ')}`)
@@ -210,6 +261,6 @@ export function parseWhatsAppVistoria(
   return {
     data: datasOrdenadas[datasOrdenadas.length - 1] ?? '',
     autores: Array.from(autores).sort(),
-    itens: ordenarItensVistoria(itens),
+    itens: ordenarItensVistoria(itensExpandidos),
   }
 }
