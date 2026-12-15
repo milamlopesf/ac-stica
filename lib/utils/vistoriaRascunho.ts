@@ -94,7 +94,7 @@ export async function salvarRascunho(
     plantasBase64[andar] = await blobParaDataUrl(blob)
   }
 
-  await supabase.from('vistoria_rascunhos').upsert(
+  const { error } = await supabase.from('vistoria_rascunhos').upsert(
     {
       projeto_id: projetoId,
       data: params.data,
@@ -105,6 +105,7 @@ export async function salvarRascunho(
     },
     { onConflict: 'projeto_id' }
   )
+  if (error) throw new Error(`Erro ao salvar rascunho: ${error.message}`)
 }
 
 export async function excluirRascunho(supabase: Supabase, projetoId: string): Promise<void> {

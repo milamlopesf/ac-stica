@@ -167,7 +167,7 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   const [andarUnico, setAndarUnico] = useState('')
   const [rascunhoDisponivel, setRascunhoDisponivel] = useState<{ atualizadoEm: string } | null>(null)
   const [carregandoRascunho, setCarregandoRascunho] = useState(false)
-  const [statusRascunho, setStatusRascunho] = useState<'salvando' | 'salvo' | null>(null)
+  const [statusRascunho, setStatusRascunho] = useState<'salvando' | 'salvo' | 'erro' | null>(null)
   const rascunhoTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [fornecedores, setFornecedores] = useState<string[]>([])
   const [editandoFoto, setEditandoFoto] = useState<{ itemId: string; nomeFoto: string } | null>(null)
@@ -216,7 +216,10 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
       setStatusRascunho('salvando')
       salvarRascunho(supabase, projetoId, resultado)
         .then(() => setStatusRascunho('salvo'))
-        .catch(() => setStatusRascunho(null))
+        .catch((err) => {
+          console.error(err)
+          setStatusRascunho('erro')
+        })
     }, 1500)
     return () => {
       if (rascunhoTimeout.current) clearTimeout(rascunhoTimeout.current)
@@ -617,8 +620,10 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
             </div>
             <div className="flex shrink-0 items-center gap-3">
               {statusRascunho && (
-                <span className="text-xs text-gray-400">
-                  {statusRascunho === 'salvando' ? 'Salvando rascunho...' : '✓ Rascunho salvo automaticamente'}
+                <span className={clsx('text-xs', statusRascunho === 'erro' ? 'text-red-600' : 'text-gray-400')}>
+                  {statusRascunho === 'salvando' && 'Salvando rascunho...'}
+                  {statusRascunho === 'salvo' && '✓ Rascunho salvo automaticamente'}
+                  {statusRascunho === 'erro' && '⚠ Não consegui salvar o rascunho automático'}
                 </span>
               )}
               <button

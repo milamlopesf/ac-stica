@@ -1,7 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import clsx from 'clsx'
 import type { PontoPlanta } from '@/lib/utils/vistoria'
+
+const NIVEIS_ZOOM = [1, 1.5, 2, 3, 4]
 
 export function EditorPlantaVistoria({
   blob,
@@ -18,10 +21,15 @@ export function EditorPlantaVistoria({
 }) {
   const [url, setUrl] = useState<string | null>(null)
   const [ponto, setPonto] = useState<PontoPlanta | null>(pontoInicial)
+  const [zoom, setZoom] = useState(1)
+  const [baseWidth, setBaseWidth] = useState<number | null>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
     const objectUrl = URL.createObjectURL(blob)
     setUrl(objectUrl)
+    setZoom(1)
+    setBaseWidth(null)
     return () => URL.revokeObjectURL(objectUrl)
   }, [blob])
 
@@ -33,22 +41,68 @@ export function EditorPlantaVistoria({
     })
   }
 
+  function handleLoad() {
+    const rect = imgRef.current?.getBoundingClientRect()
+    if (rect) setBaseWidth(rect.width)
+  }
+
+  function alterarZoom(delta: number) {
+    setZoom((atual) => {
+      const indice = NIVEIS_ZOOM.indexOf(atual)
+      const novoIndice = Math.min(NIVEIS_ZOOM.length - 1, Math.max(0, indice + delta))
+      return NIVEIS_ZOOM[novoIndice]
+    })
+  }
+
+  const indiceZoom = NIVEIS_ZOOM.indexOf(zoom)
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onFechar}>
       <div
-        className="flex max-h-[92vh] max-w-3xl flex-col gap-3 rounded-lg bg-white p-4 shadow-xl"
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col gap-3 rounded-lg bg-white p-4 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="text-sm font-semibold text-gray-900">Clique na planta para marcar o local exato da pendência</p>
-        <div className="overflow-auto rounded-md border border-gray-200 bg-gray-50">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto text-sm font-semibold text-gray-900">
+            Clique na planta para marcar o local exato da pendência
+          </p>
+          <button
+            type="button"
+            onClick={() => alterarZoom(-1)}
+            disabled={indiceZoom === 0}
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Diminuir zoom"
+            title="Diminuir zoom"
+          >
+            −
+          </button>
+          <span className="w-12 text-center text-xs text-gray-500">{Math.round(zoom * 100)}%</span>
+          <button
+            type="button"
+            onClick={() => alterarZoom(1)}
+            disabled={indiceZoom === NIVEIS_ZOOM.length - 1}
+            className="flex h-7 w-7 items-center justify-center rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Aumentar zoom"
+            title="Aumentar zoom"
+          >
+            +
+          </button>
+        </div>
+        <div className="relative h-[70vh] w-full overflow-auto rounded-md border border-gray-200 bg-gray-50">
           <div className="relative inline-block">
             {url && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                ref={imgRef}
                 src={url}
                 alt="Planta do andar"
                 onClick={handleClick}
-                className="block max-h-[70vh] w-auto max-w-full cursor-crosshair select-none"
+                onLoad={handleLoad}
+                className={clsx(
+                  'block cursor-crosshair select-none',
+                  zoom === 1 && 'h-auto max-h-[70vh] w-auto max-w-full'
+                )}
+                style={zoom !== 1 && baseWidth ? { width: baseWidth * zoom, height: 'auto' } : undefined}
               />
             )}
             {ponto && (
@@ -59,6 +113,7 @@ export function EditorPlantaVistoria({
             )}
           </div>
         </div>
+        <p className="text-xs text-gray-500">Use o zoom pra marcar com mais precisão — a planta rola na tela.</p>
         <div className="flex justify-end gap-2">
           {pontoInicial && (
             <button
