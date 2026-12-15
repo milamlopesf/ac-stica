@@ -102,7 +102,11 @@ export function EditorPlantaVistoria({
                   'block cursor-crosshair select-none',
                   zoom === 1 && 'h-auto max-h-[70vh] w-auto max-w-full'
                 )}
-                style={zoom !== 1 && baseWidth ? { width: baseWidth * zoom, height: 'auto' } : undefined}
+                style={
+                  zoom !== 1 && baseWidth
+                    ? { width: baseWidth * zoom, height: 'auto', maxWidth: 'none', maxHeight: 'none' }
+                    : undefined
+                }
               />
             )}
             {ponto && (
