@@ -466,8 +466,8 @@ export function VistoriaWhatsAppClient({ projetosIniciais }: { projetosIniciais:
   }
 
   const totalAlertas = resultado?.itens.reduce((soma, it) => soma + it.alertas.length, 0) ?? 0
-  const andaresDistintos = Array.from(new Set((resultado?.itens ?? []).map((it) => it.andar).filter(Boolean))).sort(
-    (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })
+  const andaresDistintos = Array.from(new Set((resultado?.itens ?? []).map((it) => it.andar))).sort((a, b) =>
+    a.localeCompare(b, 'pt-BR', { numeric: true })
   )
   const itemEditandoPlanta = resultado?.itens.find((it) => it.id === editandoPlantaItemId) ?? null
   const blobFotoEditando = editandoFoto ? (resultado?.fotos.get(editandoFoto.nomeFoto) ?? null) : null
